@@ -17,6 +17,7 @@ findsrc() {
 			py|python) exts+=(py pyw) ;;
 			rs|rust) exts+=(rs) ;;
 			sh) exts+=(sh) ;;
+			tex|latex) exts+=(tex) ;;
 			*) 
 				echo "$lang is not supported."
 				return 1

@@ -18,6 +18,14 @@ vim_dir:
     - file_mode: 600
     - makedirs: True
 
+vim_rc:
+  file.managed:
+    - name: {{home}}/.vimrc
+    - source: salt://edit/files/.vim/.vimrc
+    - user: {{user}}
+    - group: {{user}}
+    - mode: 700
+
 vim_autoload_dir:
   file.directory:
     - name: {{home}}/.vim/autoload
@@ -47,3 +55,10 @@ root_vim_rc:
     - group: root
     - mode: 600
 
+vim_ale:
+  git.latest:
+    - name: https://github.com/dense-analysis/ale.git
+    - target: {{home}}/.vim/pack/git-plugins/start/ale
+    - depth: 1
+    - rev: master
+    - user: {{user}}

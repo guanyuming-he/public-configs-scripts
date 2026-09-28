@@ -33,6 +33,17 @@ Plug 'whonore/Coqtail'
 
 call plug#end()
 
+" ------------------------- ALE ------------------------
+"  enable linter only for languages specified
+let g:ale_linters_explicit = 1
+let g:ale_linters = {
+\	'rust': ['analyzer', 'cargo'],	
+\}
+augroup rust_settings
+  autocmd!
+  autocmd FileType rust setlocal omnifunc=ale#completion#OmniFunc
+augroup END
+
 " ------------------------- Color schemes ------------------------
 " Use color schemes that don't mess up the highlighting.
 hi def CoqtailChecked ctermbg=30
