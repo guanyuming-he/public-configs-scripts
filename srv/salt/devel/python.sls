@@ -1,11 +1,10 @@
 # Installs python, pip, venv, and creates a few venvs.
 
-{% from "map.jinja" import pkg with context %}
+{% from "map.jinja" import pkgs %}
 
 python_pkgs:
   pkg.installed:
     - pkgs:
-      - {{ pkg['python_pip'] }}
-      - {{ pkg['python_venv'] }}
+      - {{ pkgs['devel_python'] }}
 
 

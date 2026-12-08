@@ -1,4 +1,4 @@
-{% from 'map.jinja' import pkg with context %}
+{% from 'map.jinja' import pkg %}
 {% from 'map.jinja' import user, home %}
 
 include:

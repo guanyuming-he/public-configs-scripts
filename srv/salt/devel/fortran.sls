@@ -1,5 +1,6 @@
+{% from 'map.jinja' import pkgs %}
+
 fortran_pkgs:
   pkg.installed:
     - pkgs:
-      - gfortran 
-
+      - {{ pkgs['devel_fortran'] }}

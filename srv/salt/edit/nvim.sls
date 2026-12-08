@@ -1,11 +1,12 @@
 # The nvim.sls installs neovim packages and configures nvim.
 
 {% from "map.jinja" import user, home %}
+{% from "map.jinja" import pkgs %}
 
 nvim_pkgs:
   pkg.installed:
     - pkgs:
-      - nvim
+      - {{ pkgs['edit_nvim'] }}
     # In case of a local installation
     - unless: 'su -l {{user}} -c "command -v nvim >/dev/null 2>&1"'
 

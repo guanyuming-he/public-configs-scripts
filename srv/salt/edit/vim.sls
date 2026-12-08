@@ -1,12 +1,12 @@
 # The vim.sls installs vim packages and configures vim.
 
 {% from "map.jinja" import user, home %}
+{% from "map.jinja" import pkgs %}
 
 vim_pkgs:
   pkg.installed:
     - pkgs:
-      - vim
-      - vim-gtk3
+      - {{ pkgs['edit_vim'] }}
 
 vim_dir:
   file.recurse:

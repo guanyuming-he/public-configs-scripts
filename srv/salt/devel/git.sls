@@ -1,11 +1,13 @@
 # The git.sls installs git and configures it.
 
 {% from "map.jinja" import user, home %}
+{% from "map.jinja" import pkgs %}
 
 git_pkgs:
   pkg.installed:
     - pkgs:
-      - git
+      - {{ pkgs['devel_git'] }}
+
 
 #git_config:
 #  file.managed:
