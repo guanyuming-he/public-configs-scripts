@@ -5,8 +5,7 @@
 
 bash_pkg:
   pkg.installed:
-    - pkgs:
-      - {{ pkgs['shell_bash'] }}
+    - pkgs: {{ pkgs['shell_bash'] }}
 
 bash_rc:
   file.managed:

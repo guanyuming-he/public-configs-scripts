@@ -5,8 +5,7 @@
 
 vim_pkgs:
   pkg.installed:
-    - pkgs:
-      - {{ pkgs['edit_vim'] }}
+    - pkgs: {{ pkgs['edit_vim'] }}
 
 vim_dir:
   file.recurse:

@@ -5,8 +5,7 @@
 
 nvim_pkgs:
   pkg.installed:
-    - pkgs:
-      - {{ pkgs['edit_nvim'] }}
+    - pkgs: {{ pkgs['edit_nvim'] }}
     # In case of a local installation
     - unless: 'su -l {{user}} -c "command -v nvim >/dev/null 2>&1"'
 

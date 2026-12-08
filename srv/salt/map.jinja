@@ -1,4 +1,3 @@
-# /srv/salt/map.jinja
 
 {% set os_fam = grains.os_family %}
 {% set desktop = grains.get('desktop', '').lower() %}
@@ -12,7 +11,6 @@
 
 {% set pkg_map = {
   'Debian': {
-# Desktop
     'firefox': 'firefox-esr',
     'thunderbird': 'thunderbird',
     'keepassxc': 'keepassxc',
@@ -24,13 +22,11 @@
     'calibre': 'calibre',
     'evince': 'evince',
 
-# Shell
     'bash': 'bash',
     'bash_completion': 'bash-completion',
     'less': 'less',
     'tree': 'tree',
 
-# Storage
     'cryptsetup': 'cryptsetup',
     'gzip': 'gzip',
     'rsync': 'rsync',
@@ -38,7 +34,6 @@
     'unzip': 'unzip',
     '7zip': 'p7zip-full',
 
-# Networking
     'curl': 'curl',
     'nmap': 'nmap',
     'socat': 'socat',
@@ -47,17 +42,14 @@
     'dnsutils': 'bind9-dnsutils',
     'openssh_client': 'openssh-client',
 
-# System inspection
     'lsof': 'lsof',
     'nvme_cli': 'nvme-cli',
     'pciutils': 'pciutils',
     'smartmontools': 'smartmontools',
     'usbutils': 'usbutils',
 
-# Basic math
     'bc': 'bc',
 
-# Development
     'binutils': 'binutils',
     'coreutils': 'coreutils',
     'automake': 'automake',
@@ -86,12 +78,10 @@
     'rustc': 'rustc',
     'cargo': 'cargo',
 
-# Editors
     'neovim': 'neovim',
     'vim': 'vim',
     'vim_gtk': 'vim-gtk3',
 
-# Additional utilities
     'ca_certificates': 'ca-certificates',
     'gnupg': 'gnupg',
     'xz_utils': 'xz-utils',
@@ -110,7 +100,6 @@
   'desktop_graphics': [
     pkg['gimp'],
     pkg['inkscape'],
-# For Inkscape
     pkg['pstoedit'],
     pkg['python_tinycss2'],
   ],

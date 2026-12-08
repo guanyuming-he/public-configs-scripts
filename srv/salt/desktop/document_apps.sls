@@ -4,7 +4,4 @@
 
 desktop_document_apps:
   pkg.installed:
-    - pkgs:
-      - {{ pkgs['desktop_document'] }}
-
-
+    - pkgs: {{ pkgs['desktop_document'] }}

@@ -4,5 +4,4 @@
 
 desktop_basic_apps:
   pkg.installed:
-    - pkgs:
-      - {{ pkgs['desktop_basic'] }}
+    - pkgs: {{ pkgs['desktop_basic'] }}

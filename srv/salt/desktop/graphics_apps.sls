@@ -4,5 +4,4 @@
 
 desktop_graphics_apps:
   pkg.installed:
-    - pkgs:
-      - {{ pkgs['desktop_graphics'] }}
+    - pkgs: {{ pkgs['desktop_graphics'] }}
