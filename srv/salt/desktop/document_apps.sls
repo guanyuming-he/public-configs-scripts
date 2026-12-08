@@ -1,4 +1,4 @@
-# Graphics desktop applications to install
+# Desktop document applications to install
 
 {% from 'map.jinja' import pkgs %}
 

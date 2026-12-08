@@ -3,6 +3,9 @@
 {% from "map.jinja" import user, home %}
 {% from "map.jinja" import pkgs %}
 
+include:
+  - devel.git
+
 nvim_pkgs:
   pkg.installed:
     - pkgs: {{ pkgs['edit_nvim'] }}
@@ -26,3 +29,5 @@ nvim_lspconfig:
     - require:
       - file: nvim_dir
     - user: {{user}}
+    - require:
+      - pkgs: devel_git_pkgs

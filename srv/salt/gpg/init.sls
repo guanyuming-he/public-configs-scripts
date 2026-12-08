@@ -1,4 +1,8 @@
-{% from "map.jinja" import user, home %}
+{% from "map.jinja" import user, home, pkg %}
+
+gpg_pkg:
+  pkg.installed:
+    - pkgs: {{ pkg['gnupg']] | json }}
 
 gpg_dir:
   file.recurse:
@@ -27,9 +31,11 @@ gpg_import_public_keys:
   cmd.run:
     - name: |
         find {{home}}/.salt_working/gpg/public -type f -name '*.gpg' -print0 \
-          | xargs -0 gpg --import
+          | xargs -0 -r gpg --import
     - runas: {{user}}
     - env:
         - GNUPGHOME: {{home}}/.gnupg
     - onchanges:
       - file: gpg_key_files
+    - require:
+      - pkg: gpg_pkg

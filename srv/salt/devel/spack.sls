@@ -1,4 +1,3 @@
-{% from 'map.jinja' import pkg %}
 {% from 'map.jinja' import user, home %}
 
 include:
