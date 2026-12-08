@@ -3,12 +3,6 @@
 {% from "map.jinja" import user, home %}
 {% from "map.jinja" import pkgs %}
 
-git_pkgs:
-  pkg.installed:
-    - pkgs:
-      - {{ pkgs['devel_git'] }}
-
-
 #git_config:
 #  file.managed:
 #    - name: {{home}}/.gitconfig

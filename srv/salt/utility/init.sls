@@ -1,8 +1,6 @@
-# /srv/salt/utility/init.sls
+{% set selected = grains.get('utility', []) %}
 
-{% from 'map.jinja' import pkgs %}
-
-utility_packages:
-  pkg.installed:
-    - pkgs:
-      - {{ pkgs['utility'] }}
+{% if selected %}
+include:
+  - utility.pkgs
+{% endif %}

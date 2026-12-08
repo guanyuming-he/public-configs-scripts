@@ -5,14 +5,14 @@
 
 {% set user = grains.get('main_user') %}
 {% if not user %}
-  {% do raise('Missing grain: main_user') %}
+{% do raise('Missing grain: main_user') %}
 {% endif %}
 
 {% set home = salt['user.info'](user)['home'] %}
 
 {% set pkg_map = {
   'Debian': {
-    # Desktop
+# Desktop
     'firefox': 'firefox-esr',
     'thunderbird': 'thunderbird',
     'keepassxc': 'keepassxc',
@@ -24,13 +24,13 @@
     'calibre': 'calibre',
     'evince': 'evince',
 
-    # Shell
+# Shell
     'bash': 'bash',
     'bash_completion': 'bash-completion',
     'less': 'less',
     'tree': 'tree',
 
-    # Storage
+# Storage
     'cryptsetup': 'cryptsetup',
     'gzip': 'gzip',
     'rsync': 'rsync',
@@ -38,7 +38,7 @@
     'unzip': 'unzip',
     '7zip': 'p7zip-full',
 
-    # Networking
+# Networking
     'curl': 'curl',
     'nmap': 'nmap',
     'socat': 'socat',
@@ -47,17 +47,17 @@
     'dnsutils': 'bind9-dnsutils',
     'openssh_client': 'openssh-client',
 
-    # System inspection
+# System inspection
     'lsof': 'lsof',
     'nvme_cli': 'nvme-cli',
     'pciutils': 'pciutils',
     'smartmontools': 'smartmontools',
     'usbutils': 'usbutils',
 
-    # Basic math
+# Basic math
     'bc': 'bc',
 
-    # Development
+# Development
     'binutils': 'binutils',
     'coreutils': 'coreutils',
     'automake': 'automake',
@@ -81,13 +81,17 @@
     'gfortran': 'gfortran',
     'python_pip': 'python3-pip',
     'python_venv': 'python3-venv',
+    'go': 'golang',
+    'default_jdk': 'default-jdk',
+    'rustc': 'rustc',
+    'cargo': 'cargo',
 
-    # Editors
+# Editors
     'neovim': 'neovim',
     'vim': 'vim',
     'vim_gtk': 'vim-gtk3',
 
-    # Additional utilities
+# Additional utilities
     'ca_certificates': 'ca-certificates',
     'gnupg': 'gnupg',
     'xz_utils': 'xz-utils',
@@ -106,7 +110,7 @@
   'desktop_graphics': [
     pkg['gimp'],
     pkg['inkscape'],
-    # For Inkscape
+# For Inkscape
     pkg['pstoedit'],
     pkg['python_tinycss2'],
   ],
@@ -114,16 +118,22 @@
     pkg['calibre'],
     pkg['evince'],
   ],
-  'utility': [
-    pkg['bash_completion'],
+  'utility_shell': [
     pkg['less'],
     pkg['tree'],
-    pkg['cryptsetup'],
+  ],
+  'utility_archive': [
     pkg['gzip'],
-    pkg['rsync'],
     pkg['tar'],
     pkg['unzip'],
     pkg['7zip'],
+    pkg['xz_utils'],
+  ],
+  'utility_storage': [
+    pkg['cryptsetup'],
+    pkg['rsync'],
+  ],
+  'utility_network': [
     pkg['curl'],
     pkg['nmap'],
     pkg['socat'],
@@ -131,38 +141,48 @@
     pkg['wget'],
     pkg['dnsutils'],
     pkg['openssh_client'],
+  ],
+  'utility_system': [
+    pkg['coreutils'],
     pkg['lsof'],
     pkg['nvme_cli'],
     pkg['pciutils'],
     pkg['smartmontools'],
     pkg['usbutils'],
-    pkg['bc'],
+  ],
+  'utility_security': [
     pkg['ca_certificates'],
     pkg['gnupg'],
-    pkg['xz_utils'],
   ],
-  'devel_basic': [
+  'utility_math': [
+    pkg['bc'],
+  ],
+
+  'devel_build': [
     pkg['binutils'],
-    pkg['coreutils'],
     pkg['automake'],
     pkg['autoconf'],
     pkg['make'],
     pkg['cmake'],
     pkg['gcc'],
-    pkg['g++'],
-    pkg['git'],
     pkg['bison'],
     pkg['flex'],
     pkg['gettext'],
     pkg['libtool'],
     pkg['pkgconf'],
+  ],
+
+  'devel_debug': [
     pkg['gdb'],
     pkg['strace'],
     pkg['ltrace'],
-    pkg['curl'],
+  ],
+  'devel_scripting': [
     pkg['perl'],
   ],
-  'devel_cpp': [
+
+  'devel_c++': [
+    pkg['g++'],
     pkg['bear'],
     pkg['clangd'],
   ],
@@ -176,9 +196,22 @@
     pkg['python_pip'],
     pkg['python_venv'],
   ],
+  'devel_go': [
+    pkg['go'],
+  ],
+  'devel_java': [
+    pkg['default_jdk'],
+  ],
+  'devel_rust': [
+    pkg['rustc'],
+    pkg['cargo'],
+  ],
+
   'shell_bash': [
     pkg['bash'],
+    pkg['bash_completion'],
   ],
+
   'edit_nvim': [
     pkg['neovim'],
   ],
