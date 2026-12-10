@@ -1,9 +1,7 @@
-# Graphics desktop applications to install
+# Desktop document applications to install
+
+{% from 'map.jinja' import pkgs %}
 
 desktop_document_apps:
   pkg.installed:
-    - pkgs:
-      - calibre
-      - evince
-
-
+    - pkgs: {{ pkgs['desktop_document'] }}

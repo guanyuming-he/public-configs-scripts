@@ -1,11 +1,11 @@
 # The git.sls installs git and configures it.
 
 {% from "map.jinja" import user, home %}
+{% from "map.jinja" import pkgs %}
 
-git_pkgs:
+devel_git_pkgs:
   pkg.installed:
-    - pkgs:
-      - git
+    - pkgs: {{ pkgs['devel_git'] | json }}
 
 #git_config:
 #  file.managed:
@@ -17,11 +17,12 @@ git_pkgs:
 
 git_ignore:
   file.managed:
-    - name: {{home}}/.gitignore
+    - name: {{home}}/.config/git/ignore
     - source: salt://devel/files/git/.gitignore
     - user: {{user}}
     - group: {{user}}
     - mode: 600
+    - makedirs: True
 
 {{home}}/Documents/git_repos:
   file.directory:

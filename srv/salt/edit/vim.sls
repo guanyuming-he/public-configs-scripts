@@ -1,12 +1,14 @@
 # The vim.sls installs vim packages and configures vim.
 
 {% from "map.jinja" import user, home %}
+{% from "map.jinja" import pkgs %}
+
+include:
+  - devel.git
 
 vim_pkgs:
   pkg.installed:
-    - pkgs:
-      - vim
-      - vim-gtk3
+    - pkgs: {{ pkgs['edit_vim'] }}
 
 vim_dir:
   file.recurse:
@@ -24,7 +26,7 @@ vim_rc:
     - source: salt://edit/files/.vim/.vimrc
     - user: {{user}}
     - group: {{user}}
-    - mode: 700
+    - mode: 600
 
 vim_autoload_dir:
   file.directory:
@@ -62,3 +64,5 @@ vim_ale:
     - depth: 1
     - rev: master
     - user: {{user}}
+    - require:
+      - pkgs: devel_git_pkgs

@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Interactive, unprivileged wizard that generates a Salt grains document.
+
+    ./configure.py ask > grains.json
+    sudo ./apply.py [--dry-run] < grains.json
+
+The question engine uses config/schema.json and config/grains/*.json. The
+privileged installer is deliberately a separate, dependency-free program.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from common import loads_json, validate_grains_document
+
+ROOT = Path(__file__).resolve().parent
+CONFIG_DIR = ROOT / "config"
+
+
+class DefinitionError(Exception):
+    pass
+
+
+def die(message):
+    print(f"configure.py: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def read_json(path):
+    try:
+        return loads_json(path.read_bytes())
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise DefinitionError(f"{path}: {exc}") from exc
+
+
+def load_definitions(config_dir):
+    """Return [(title, [grain definition, ...]), ...] in asking order."""
+    try:
+        from jsonschema import validators
+        from jsonschema.exceptions import best_match
+    except ImportError:
+        raise DefinitionError("the 'jsonschema' Python package is required to validate question definitions")
+
+    schema = read_json(config_dir / "schema.json")
+    validator_class = validators.validator_for(schema)
+    validator_class.check_schema(schema)
+    validator = validator_class(schema)
+    files = sorted((config_dir / "grains").glob("*.json"))
+    if not files:
+        raise DefinitionError(f"no definition files in {config_dir / 'grains'}")
+
+    groups, earlier = [], {}
+    for path in files:
+        document = read_json(path)
+        error = best_match(validator.iter_errors(document))
+        if error is not None:
+            where = "/".join(str(p) for p in error.absolute_path) or "(top level)"
+            raise DefinitionError(f"{path.name}: at {where}: {error.message}")
+        for definition in document["grains"]:
+            check_definition(definition, earlier, path.name)
+            earlier[definition["name"]] = definition
+        groups.append((document["title"], document["grains"]))
+    return groups
+
+
+def choice_values(d):
+    return [item["value"] if isinstance(item, dict) else item for item in d.get("choices", [])]
+
+
+def choice_label(item):
+    return item["label"] if isinstance(item, dict) else item
+
+
+def check_definition(d, earlier, where):
+    name = d["name"]
+    def fail(message):
+        return DefinitionError(f"{where}: grain {name!r}: {message}")
+    if name in earlier:
+        raise fail("duplicate name")
+    if "choices" in d:
+        values = choice_values(d)
+        if len(set(values)) != len(values):
+            raise fail("choice values must be unique")
+    if "pattern" in d:
+        try:
+            re.compile(d["pattern"])
+        except re.error as exc:
+            raise fail(f"bad pattern: {exc}") from exc
+    if "default" in d:
+        problem = validate_value(d, d["default"])
+        if problem:
+            raise fail(f"default {problem}")
+    if "when" in d:
+        check_condition(d["when"], earlier, fail)
+
+
+def check_condition(cond, earlier, fail):
+    for key in ("all", "any"):
+        if key in cond:
+            for sub in cond[key]:
+                check_condition(sub, earlier, fail)
+            return
+    if "not" in cond:
+        check_condition(cond["not"], earlier, fail)
+        return
+    ref = cond["grain"]
+    target = earlier.get(ref)
+    if target is None:
+        raise fail(f"'when' refers to {ref!r}, which is not defined earlier")
+    kind = target["type"]
+    if "is_set" in cond:
+        return
+    if "contains" in cond:
+        if kind != "multi_choice":
+            raise fail(f"'contains' needs a multi_choice grain, {ref!r} is {kind}")
+        if cond["contains"] not in choice_values(target):
+            raise fail(f"{cond['contains']!r} is not a choice of {ref!r}")
+        return
+    expected = cond["equals"]
+    if kind == "boolean":
+        fits = isinstance(expected, bool)
+    elif kind == "choice":
+        fits = expected in choice_values(target)
+    elif kind in ("string", "user"):
+        fits = isinstance(expected, str)
+    else:
+        fits = False
+    if not fits:
+        raise fail(f"'equals' value {expected!r} does not fit {ref!r} ({kind})")
+
+
+def evaluate(cond, answers):
+    if "all" in cond:
+        return all(evaluate(sub, answers) for sub in cond["all"])
+    if "any" in cond:
+        return any(evaluate(sub, answers) for sub in cond["any"])
+    if "not" in cond:
+        return not evaluate(cond["not"], answers)
+    value = answers.get(cond["grain"])
+    if "is_set" in cond:
+        return (value is not None) == cond["is_set"]
+    if value is None:
+        return False
+    if "equals" in cond:
+        return value == cond["equals"]
+    return cond["contains"] in value
+
+
+def lookup_user(name):
+    """Platform-specific account lookup; return (uid, home) or None."""
+    if os.name == "posix":
+        try:
+            import pwd
+            entry = pwd.getpwnam(name)  # NSS-aware (not necessarily /etc/passwd only)
+            return entry.pw_uid, entry.pw_dir
+        except (KeyError, ValueError):
+            return None
+    if os.name == "nt":
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["net", "user", name],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError:
+            return None
+
+        if result.returncode != 0:
+            return None
+
+        # Placeholder UID: Windows has no direct equivalent of a POSIX UID.
+        return 1000, f"C:/Windows/Users/{name}"
+    return None
+
+
+def check_user(name):
+    account = lookup_user(name)
+    if account is None:
+        return f"no resolvable system account named {name!r}"
+    uid, home = account
+    if uid == 0:
+        return "must not be root"
+    if not os.path.isdir(home):
+        return f"home directory {home} does not exist"
+    return None
+
+
+def validate_value(d, value):
+    kind = d["type"]
+    if kind == "boolean":
+        return None if isinstance(value, bool) else "must be true or false"
+    if kind == "choice":
+        return None if value in choice_values(d) else f"must be one of: {', '.join(choice_values(d))}"
+    if kind == "multi_choice":
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            return "must be a list of strings (an empty list is allowed)"
+        if len(set(value)) != len(value):
+            return "contains duplicates"
+        unknown = [v for v in value if v not in choice_values(d)]
+        return f"unknown choices: {', '.join(unknown)}" if unknown else None
+    if not isinstance(value, str) or not value:
+        return "must be a non-empty string"
+    if kind == "user":
+        return check_user(value)
+    if len(value) > d["max_length"]:
+        return f"must be at most {d['max_length']} characters"
+    if "pattern" in d and not re.fullmatch(d["pattern"], value):
+        return f"must match {d['pattern']}"
+    return None
+
+
+def validate_answers(groups, answers):
+    problems, known = [], set()
+    for _title, grains in groups:
+        for d in grains:
+            name = d["name"]
+            known.add(name)
+            if "when" in d and not evaluate(d["when"], answers):
+                if name in answers:
+                    problems.append(f"{name}: present although its condition is false")
+                continue
+            if name not in answers:
+                if d.get("required"):
+                    problems.append(f"{name}: required but missing")
+                continue
+            problem = validate_value(d, answers[name])
+            if problem:
+                problems.append(f"{name}: {problem}")
+    problems.extend(f"{name}: unknown grain" for name in answers if name not in known)
+    return problems
+
+
+class Terminal:
+    """Read prompts from the controlling terminal, leaving stdin/stdout for JSON."""
+    def __init__(self):
+        try:
+            if os.name == "nt":
+                self._in = open("CONIN$", "r", encoding="utf-8", errors="replace")
+                self._out = open("CONOUT$", "w", encoding="utf-8")
+            else:
+                self._in = open("/dev/tty", "r", encoding="utf-8", errors="replace")
+                self._out = open("/dev/tty", "w", encoding="utf-8")
+        except OSError as exc:
+            die(f"cannot open controlling terminal ({exc}); run from an interactive terminal")
+
+    def say(self, text=""):
+        self._out.write(text + "\n")
+        self._out.flush()
+
+    def read(self, prompt):
+        self._out.write(prompt)
+        self._out.flush()
+        line = self._in.readline()
+        if not line:
+            raise EOFError
+        return line.strip()
+
+
+def default_for(d):
+    default = d.get("default")
+    return list(default) if isinstance(default, list) else default
+
+
+def _pick(token, choices):
+    if not token.isdecimal() or not 1 <= int(token) <= len(choices):
+        raise ValueError(f"{token!r} is not a number from 1 to {len(choices)}")
+    return choices[int(token) - 1]
+
+
+def parse_boolean(line, _d):
+    answer = line.lower()
+    if answer in ("y", "yes"):
+        return True
+    if answer in ("n", "no"):
+        return False
+    raise ValueError("please answer y or n")
+
+
+def parse_choice(line, d):
+    return _pick(line, d["choices"])["value"]
+
+
+def parse_multi_choice(line, d):
+    tokens = line.replace(",", " ").split()
+    picked = [_pick(token, d["choices"]) for token in tokens]
+    if len({item["value"] for item in picked}) != len(picked):
+        raise ValueError("duplicate selections are not allowed")
+    selected = {item["value"] for item in picked}
+    return [item["value"] for item in d["choices"] if item["value"] in selected]
+
+
+def parse_text(line, _d):
+    return line
+
+
+PARSERS = {"boolean": parse_boolean, "choice": parse_choice,
+           "multi_choice": parse_multi_choice, "string": parse_text, "user": parse_text}
+
+
+def parse_answer(line, d):
+    """None means omit this grain; [] is an explicit empty multi-choice."""
+    if line == "":
+        value = default_for(d)
+    elif line.lower() == "none":
+        value = None
+    elif d["type"] == "multi_choice" and line.lower() == "empty":
+        value = []
+    else:
+        value = PARSERS[d["type"]](line, d)
+    if value is None and d.get("required"):
+        raise ValueError("an answer is required")
+    return value
+
+
+def prompt_hint(d):
+    default = default_for(d)
+    parts = []
+    kind = {"boolean": "y/n", "choice": "number", "multi_choice": "numbers, e.g. 1,3"}.get(d["type"])
+    if kind:
+        parts.append(kind)
+    if d["type"] == "multi_choice":
+        parts.append("empty = []")
+    if default is not None:
+        shown = ", ".join(default) if isinstance(default, list) else ("yes" if default is True else "no" if default is False else str(default))
+        parts.append(f"Enter = {shown}")
+    elif not d.get("required"):
+        parts.append("Enter = omit")
+    if not d.get("required"):
+        parts.append("none = omit")
+    return f"  [{'; '.join(parts)}] > " if parts else "  > "
+
+
+def ask_one(term, d):
+    term.say()
+    term.say(d["prompt"])
+    if "description" in d:
+        term.say("  " + d["description"])
+    for number, item in enumerate(d.get("choices", []), 1):
+        term.say(f"  {number}) {choice_label(item)}")
+    prompt = prompt_hint(d)
+    while True:
+        try:
+            value = parse_answer(term.read(prompt), d)
+            if value is not None:
+                problem = validate_value(d, value)
+                if problem:
+                    raise ValueError(problem)
+            return value
+        except ValueError as exc:
+            term.say(f"  ! {exc}")
+
+
+def ask_questions(term, groups):
+    answers = {}
+    for title, grains in groups:
+        heading_shown = False
+        for d in grains:
+            if "when" in d and not evaluate(d["when"], answers):
+                continue
+            if not heading_shown:
+                term.say(f"\n=== {title} ===")
+                heading_shown = True
+            value = ask_one(term, d)
+            if value is not None:
+                answers[d["name"]] = value
+    return answers
+
+
+def cmd_ask(_args):
+    if os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() == 0:
+        die("run 'ask' as a normal user; only the apply step needs root")
+    try:
+        groups = load_definitions(CONFIG_DIR)
+    except DefinitionError as exc:
+        die(f"invalid definitions: {exc}")
+    term = Terminal()
+    term.say("Configuration wizard. Ctrl-C aborts; nothing is installed by this step.")
+    answers = ask_questions(term, groups)
+    problems = validate_answers(groups, answers)
+    if problems:
+        die("answers failed final validation:\n  " + "\n  ".join(problems))
+    document = {"grains": answers}
+    try:
+        validate_grains_document(document)
+    except ValueError as exc:
+        die(f"generated invalid grains document: {exc}")
+    sys.stdout.write(json.dumps(document, indent=2, ensure_ascii=True) + "\n")
+    sys.stdout.flush()
+    if sys.stdout.isatty():
+        term.say("\nTo install: ./configure.py ask > grains.json; sudo ./apply.py < grains.json")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("ask", help="ask questions and print the grains document")
+    args = parser.parse_args()
+    try:
+        cmd_ask(args)
+    except (EOFError, KeyboardInterrupt):
+        print(file=sys.stderr)
+        die("aborted")
+
+
+if __name__ == "__main__":
+    main()

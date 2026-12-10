@@ -1,6 +1,6 @@
 # Desktop and their apps
 
-{% from 'desktop/map.jinja' import desktop %}
+{% from 'map.jinja' import desktop %}
 
 {% set desktop_apps = grains.get('desktop_apps', []) %}
 

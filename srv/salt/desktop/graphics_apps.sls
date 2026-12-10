@@ -1,11 +1,7 @@
 # Graphics desktop applications to install
 
+{% from 'map.jinja' import pkgs %}
+
 desktop_graphics_apps:
   pkg.installed:
-    - pkgs:
-      - gimp
-      - inkscape
-      # for Inkscape
-      - pstoedit
-      - python3-tinycss2
-
+    - pkgs: {{ pkgs['desktop_graphics'] }}

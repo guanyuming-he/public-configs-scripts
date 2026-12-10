@@ -1,0 +1,12 @@
+{
+  "title": "System",
+  "grains": [
+    {
+      "name": "main_user",
+      "type": "user",
+      "required": true,
+      "prompt": "Which account should be configured?",
+      "description": "Owns the configuration files. Must be an existing local account other than root."
+    }
+  ]
+}

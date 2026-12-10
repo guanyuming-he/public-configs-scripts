@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/desktop-config/config.schema.json",
+  "title": "Desktop configuration",
+  "description": "Platform-independent desired desktop configuration.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "applications", "actions", "shortcuts"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "applications": {
+      "type": "object",
+      "description": "Application identifiers available for reference by actions.",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_.-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {"type": "string"},
+          "launch": {
+            "type": "object",
+            "description": "Per-backend launch command (argv), keyed by backend name.",
+            "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+          }
+        }
+      }
+    },
+    "actions": {
+      "type": "object",
+      "description": "Named action instances that shortcuts and other bindings can reference.",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_.-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {"type": {"enum": ["semantic", "command", "extension"]}},
+        "allOf": [
+          {
+            "if": {"properties": {"type": {"const": "semantic"}}},
+            "then": {
+              "additionalProperties": false,
+              "required": ["name"],
+              "properties": {
+                "type": true,
+                "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+                "parameters": {"type": "object"}
+              }
+            }
+          },
+          {
+            "if": {"properties": {"type": {"const": "command"}}},
+            "then": {
+              "additionalProperties": false,
+              "required": ["application"],
+              "properties": {
+                "type": true,
+                "application": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
+                "arguments": {"type": "array", "items": {"type": "string"}}
+              }
+            }
+          },
+          {
+            "if": {"properties": {"type": {"const": "extension"}}},
+            "then": {
+              "additionalProperties": false,
+              "required": ["name"],
+              "properties": {
+                "type": true,
+                "name": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*\\.[a-z][a-z0-9_.-]*$"},
+                "parameters": {"type": "object"}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "shortcuts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "key", "action"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
+          "description": {"type": "string"},
+          "key": {"type": "string", "minLength": 1},
+          "action": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
+          "enabled": {"type": "boolean", "default": true}
+        }
+      }
+    },
+    "settings": {
+      "type": "array",
+      "description": "Declarative desktop settings; keys come from registry.CORE_SETTINGS.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "key", "value"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
+          "description": {"type": "string"},
+          "key": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+          "value": {},
+          "enabled": {"type": "boolean", "default": true}
+        }
+      }
+    }
+  }
+}

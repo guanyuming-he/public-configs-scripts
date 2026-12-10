@@ -1,0 +1,67 @@
+{
+  "title": "Development",
+  "grains": [
+    {
+      "name": "devel",
+      "type": "multi_choice",
+      "prompt": "Which development roles do you need?",
+      "choices": [
+        {
+          "label": "c++",
+          "value": "c++"
+        },
+        {
+          "label": "fortran",
+          "value": "fortran"
+        },
+        {
+          "label": "python",
+          "value": "python"
+        },
+        {
+          "label": "go",
+          "value": "go"
+        },
+        {
+          "label": "java",
+          "value": "java"
+        },
+        {
+          "label": "rust",
+          "value": "rust"
+        },
+        {
+          "label": "texlive",
+          "value": "texlive"
+        },
+        {
+          "label": "spack",
+          "value": "spack"
+        }
+      ]
+    },
+    {
+      "name": "devel_categories",
+      "type": "multi_choice",
+      "prompt": "Which general development tool categories do you want?",
+      "choices": [
+        {
+          "label": "build",
+          "value": "build"
+        },
+        {
+          "label": "debug",
+          "value": "debug"
+        },
+        {
+          "label": "scripting",
+          "value": "scripting"
+        }
+      ],
+      "when": {
+        "grain": "devel",
+        "is_set": true
+      }
+    }
+  ]
+}

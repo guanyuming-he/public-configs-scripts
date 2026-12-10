@@ -1,0 +1,37 @@
+{
+  "title": "Desktop",
+  "grains": [
+    {
+      "name": "desktop",
+      "type": "choice",
+      "prompt": "Which desktop environment do you use?",
+      "description": "Selects desktop-specific configuration. Type 'none' on a machine without a desktop.",
+      "choices": [
+        {
+          "label": "xfce",
+          "value": "xfce"
+        }
+      ],
+      "default": "xfce"
+    },
+    {
+      "name": "desktop_apps",
+      "type": "multi_choice",
+      "prompt": "Which optional desktop application sets do you want?",
+      "choices": [
+        {
+          "label": "document",
+          "value": "document"
+        },
+        {
+          "label": "graphics",
+          "value": "graphics"
+        }
+      ],
+      "when": {
+        "grain": "desktop",
+        "is_set": true
+      }
+    }
+  ]
+}

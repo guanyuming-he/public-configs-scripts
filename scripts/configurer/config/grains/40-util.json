@@ -1,0 +1,40 @@
+{
+  "title": "Utilities",
+  "grains": [
+    {
+      "name": "utility",
+      "type": "multi_choice",
+      "prompt": "Which utility package groups do you want?",
+      "choices": [
+        {
+          "label": "shell",
+          "value": "shell"
+        },
+        {
+          "label": "archive",
+          "value": "archive"
+        },
+        {
+          "label": "storage",
+          "value": "storage"
+        },
+        {
+          "label": "network",
+          "value": "network"
+        },
+        {
+          "label": "system",
+          "value": "system"
+        },
+        {
+          "label": "security",
+          "value": "security"
+        },
+        {
+          "label": "math",
+          "value": "math"
+        }
+      ]
+    }
+  ]
+}

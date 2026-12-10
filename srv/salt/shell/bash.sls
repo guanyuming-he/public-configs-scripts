@@ -1,11 +1,11 @@
 # The bash.sls installs bash packages and configures bash.
 
 {% from "map.jinja" import user, home %}
+{% from "map.jinja" import pkgs %}
 
 bash_pkg:
   pkg.installed:
-    - pkgs:
-      - bash
+    - pkgs: {{ pkgs['shell_bash'] }}
 
 bash_rc:
   file.managed:

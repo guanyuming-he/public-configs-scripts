@@ -1,11 +1,7 @@
 # Basic desktop applications to install
 
-{% from 'map.jinja' import pkg with context %}
+{% from 'map.jinja' import pkgs %}
 
 desktop_basic_apps:
   pkg.installed:
-    - pkgs:
-      - {{ pkg['firefox'] }}
-      - thunderbird
-      - keepassxc
-      - vlc
+    - pkgs: {{ pkgs['desktop_basic'] }}
