@@ -1,0 +1,20 @@
+{
+  "title": "Editors",
+  "grains": [
+    {
+      "name": "editor",
+      "type": "multi_choice",
+      "prompt": "Which editors do you want configured?",
+      "choices": [
+        {
+          "label": "vim",
+          "value": "vim"
+        },
+        {
+          "label": "nvim",
+          "value": "nvim"
+        }
+      ]
+    }
+  ]
+}
