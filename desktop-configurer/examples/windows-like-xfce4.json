@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "applications": {
+    "browser": {
+      "description": "Web browser",
+      "launch": {
+        "xfce4": [
+          "firefox"
+        ]
+      }
+    },
+    "terminal": {
+      "description": "Terminal",
+      "launch": {
+        "xfce4": [
+          "xfce4-terminal"
+        ]
+      }
+    },
+    "files": {
+      "description": "File manager",
+      "launch": {
+        "xfce4": [
+          "thunar"
+        ]
+      }
+    },
+    "editor": {
+      "description": "Text editor",
+      "launch": {
+        "xfce4": [
+          "mousepad"
+        ]
+      }
+    },
+    "settings": {
+      "description": "System settings",
+      "launch": {
+        "xfce4": [
+          "xfce4-settings-manager"
+        ]
+      }
+    },
+    "runner": {
+      "description": "Application finder",
+      "launch": {
+        "xfce4": [
+          "xfce4-appfinder",
+          "--collapsed"
+        ]
+      }
+    }
+  },
+  "actions": {
+    "maximize": {
+      "type": "semantic",
+      "name": "window.maximize"
+    },
+    "minimize": {
+      "type": "semantic",
+      "name": "window.minimize"
+    },
+    "close": {
+      "type": "semantic",
+      "name": "window.close"
+    },
+    "tile-left": {
+      "type": "semantic",
+      "name": "window.tile_left"
+    },
+    "tile-right": {
+      "type": "semantic",
+      "name": "window.tile_right"
+    },
+    "tile-top": {
+      "type": "semantic",
+      "name": "window.tile_top"
+    },
+    "tile-bottom": {
+      "type": "semantic",
+      "name": "window.tile_bottom"
+    },
+    "show-desktop": {
+      "type": "semantic",
+      "name": "desktop.show"
+    },
+    "next-workspace": {
+      "type": "semantic",
+      "name": "workspace.next"
+    },
+    "prev-workspace": {
+      "type": "semantic",
+      "name": "workspace.previous"
+    },
+    "lock": {
+      "type": "semantic",
+      "name": "system.lock"
+    },
+    "screenshot": {
+      "type": "semantic",
+      "name": "screenshot.capture"
+    },
+    "launch-browser": {
+      "type": "semantic",
+      "name": "application.launch",
+      "parameters": {
+        "application": "browser"
+      }
+    },
+    "launch-terminal": {
+      "type": "semantic",
+      "name": "application.launch",
+      "parameters": {
+        "application": "terminal"
+      }
+    },
+    "launch-files": {
+      "type": "semantic",
+      "name": "application.launch",
+      "parameters": {
+        "application": "files"
+      }
+    },
+    "launch-editor": {
+      "type": "semantic",
+      "name": "application.launch",
+      "parameters": {
+        "application": "editor"
+      }
+    },
+    "launch-settings": {
+      "type": "semantic",
+      "name": "application.launch",
+      "parameters": {
+        "application": "settings"
+      }
+    },
+    "launch-runner": {
+      "type": "semantic",
+      "name": "application.launch",
+      "parameters": {
+        "application": "runner"
+      }
+    }
+  },
+  "shortcuts": [
+    {
+      "id": "win-maximize",
+      "key": "SUPER+UP",
+      "action": "maximize"
+    },
+    {
+      "id": "win-minimize",
+      "key": "SUPER+DOWN",
+      "action": "minimize"
+    },
+    {
+      "id": "win-tile-left",
+      "key": "SUPER+LEFT",
+      "action": "tile-left"
+    },
+    {
+      "id": "win-tile-right",
+      "key": "SUPER+RIGHT",
+      "action": "tile-right"
+    },
+    {
+      "id": "win-tile-top",
+      "key": "SUPER+SHIFT+UP",
+      "action": "tile-top"
+    },
+    {
+      "id": "win-tile-bottom",
+      "key": "SUPER+SHIFT+DOWN",
+      "action": "tile-bottom"
+    },
+    {
+      "id": "win-close",
+      "key": "ALT+F4",
+      "action": "close"
+    },
+    {
+      "id": "show-desktop",
+      "key": "SUPER+D",
+      "action": "show-desktop"
+    },
+    {
+      "id": "next-workspace",
+      "key": "SUPER+CTRL+RIGHT",
+      "action": "next-workspace"
+    },
+    {
+      "id": "prev-workspace",
+      "key": "SUPER+CTRL+LEFT",
+      "action": "prev-workspace"
+    },
+    {
+      "id": "lock",
+      "key": "SUPER+L",
+      "action": "lock"
+    },
+    {
+      "id": "screenshot-region",
+      "key": "SUPER+SHIFT+S",
+      "action": "screenshot"
+    },
+    {
+      "id": "slot-1",
+      "key": "SUPER+1",
+      "action": "launch-browser"
+    },
+    {
+      "id": "slot-2",
+      "key": "SUPER+2",
+      "action": "launch-terminal"
+    },
+    {
+      "id": "slot-3",
+      "key": "SUPER+3",
+      "action": "launch-files"
+    },
+    {
+      "id": "slot-4",
+      "key": "SUPER+4",
+      "action": "launch-editor"
+    },
+    {
+      "id": "open-files",
+      "key": "SUPER+E",
+      "action": "launch-files"
+    },
+    {
+      "id": "open-runner",
+      "key": "SUPER+R",
+      "action": "launch-runner"
+    },
+    {
+      "id": "open-settings",
+      "key": "SUPER+I",
+      "action": "launch-settings"
+    }
+  ]
+}
