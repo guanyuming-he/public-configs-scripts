@@ -5,3 +5,5 @@ config:
     - ~/.spack/stage
     - $tempdir/$user/spack-stage
     - $user_cache_path/stage
+  concretizer:
+    reuse: true
