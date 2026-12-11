@@ -10,6 +10,10 @@
         {
           "label": "xfce",
           "value": "xfce"
+        },
+        {
+          "label": "kde",
+          "value": "kde"
         }
       ],
       "default": "xfce"

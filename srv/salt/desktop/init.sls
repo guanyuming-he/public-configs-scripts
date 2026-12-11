@@ -6,6 +6,7 @@
 
 include:
   - desktop.basic_apps
+  - desktop.configurator
 {% if 'document' in desktop_apps %}
   - desktop.document_apps
 {% endif %}
@@ -15,8 +16,8 @@ include:
 
 {% if desktop == 'xfce' %}
   - desktop.xfce
-#{% elif desktop == 'kde' %}
-#  - desktop.kde
+{% elif desktop == 'kde' %}
+  - desktop.kde
 #{% elif desktop == 'mate' %}
 #  - desktop.mate
 #{% elif desktop == 'gnome' %}

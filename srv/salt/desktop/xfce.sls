@@ -1,6 +1,11 @@
-{% from "map.jinja" import user, home %}
+{% from "map.jinja" import user, home, pkgs %}
 
-launch_or_focus_script:
+xfce_pkgs:
+  pkg.installed:
+    - pkgs: {{ pkgs['xfce4-standard'] }}
+
+
+xfce_launch_or_focus_script:
   file.managed:
     - name: {{home}}/bin/xfce/launch-or-focus.bash
     - source: salt://desktop/files/scripts/launch-or-focus.sh
@@ -11,7 +16,9 @@ launch_or_focus_script:
     - makedirs: True
 
 setup_xfce:
-  cmd.script:
-    - source: salt://desktop/files/scripts/xfce-setup.sh
-    - shell: /bin/bash
+  cmd.run:
+    - cwd: {{home}}/.local/opt
     - runas: {{user}}
+    - name: >
+      python3 -m desktop-configurator apply --backend xfce
+      ./desktop-configurator/examples/windows-like-xfce4.json

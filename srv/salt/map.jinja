@@ -11,6 +11,13 @@
 
 {% set pkg_map = {
   'Debian': {
+	'xfce4-base': 'xfce4',
+	'xfce4-additional': 'xfce4-goodies',
+
+	'kde-plasma': 'kde-plasma-desktop',
+	'kde-standard': 'kde-standard',
+	'kde-full': 'kde-full',
+
     'firefox': 'firefox-esr',
     'thunderbird': 'thunderbird',
     'keepassxc': 'keepassxc',
@@ -73,6 +80,7 @@
     'gfortran': 'gfortran',
     'python_pip': 'python3-pip',
     'python_venv': 'python3-venv',
+    'python_jsonschema': 'python3-jsonschema',
     'go': 'golang',
     'default_jdk': 'default-jdk',
     'rustc': 'rustc',
@@ -91,11 +99,29 @@
 {% set pkg = pkg_map[os_fam] %}
 
 {% set pkgs = {
+  'essential': [
+    pkg['bash'],
+    pkg['make'],
+    pkg['gcc'],
+    pkg['python'],
+    pkg['python-jsonschema'],
+  ],
+
+  'xfce4-standard': [
+    pkg['xfce4-base'],
+    pkg['xfce4-additional'],
+  ],
+
+  'kde-standard': [
+    pkg['kde-standard'],
+  ],
+  
   'desktop_basic': [
     pkg['firefox'],
     pkg['thunderbird'],
     pkg['keepassxc'],
     pkg['vlc'],
+    pkg['python_jsonschema'],
   ],
   'desktop_graphics': [
     pkg['gimp'],
@@ -121,6 +147,10 @@
   'utility_storage': [
     pkg['cryptsetup'],
     pkg['rsync'],
+  ],
+  'utility_scripting': [
+    pkg['python_pip'],
+    pkg['python_venv'],
   ],
   'utility_network': [
     pkg['curl'],
@@ -208,4 +238,5 @@
     pkg['vim'],
     pkg['vim_gtk'],
   ],
+
 } %}
