@@ -1,16 +1,18 @@
 # The nvim.sls installs neovim packages and configures nvim.
 
 {% from "map.jinja" import user, home %}
-{% from "map.jinja" import pkgs %}
+{% from "map.jinja" import install_pkgs, is_windows %}
 
 include:
   - devel.git
+{% if is_windows %}
+  - windows.bootstrap
+{% endif %}
 
-nvim_pkgs:
-  pkg.installed:
-    - pkgs: {{ pkgs['edit_nvim'] }}
-    # In case of a local installation
-    - unless: 'su -l {{user}} -c "command -v nvim >/dev/null 2>&1"'
+# unless: in case of a local installation (not applied on Windows)
+{{ install_pkgs('nvim_pkgs', 'edit_nvim', unless='su -l ' ~ user ~ ' -c "command -v nvim >/dev/null 2>&1"') }}
+
+{% if not is_windows %}
 
 nvim_dir:
   file.recurse:
@@ -30,4 +32,5 @@ nvim_lspconfig:
       - file: nvim_dir
     - user: {{user}}
     - require:
-      - pkgs: devel_git_pkgs
+      - sls: devel.git
+{% endif %}

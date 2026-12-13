@@ -1,8 +1,6 @@
-{% from "map.jinja" import user, home, pkgs %}
+{% from "map.jinja" import user, home, install_pkgs %}
 
-xfce_pkgs:
-  pkg.installed:
-    - pkgs: {{ pkgs['xfce4-standard'] }}
+{{ install_pkgs('xfce_pkgs', 'xfce4-standard') }}
 
 
 xfce_launch_or_focus_script:
@@ -20,5 +18,5 @@ setup_xfce:
     - cwd: {{home}}/.local/opt
     - runas: {{user}}
     - name: >
-      python3 -m desktop-configurator apply --backend xfce
-      ./desktop-configurator/examples/windows-like-xfce4.json
+        python3 -m desktop-configurator apply --backend xfce
+        ./desktop-configurator/examples/windows-like-xfce4.json

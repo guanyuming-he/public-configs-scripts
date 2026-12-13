@@ -1,7 +1,10 @@
 # Basic desktop applications to install
 
-{% from 'map.jinja' import pkgs %}
+{% from 'map.jinja' import install_pkgs, is_windows %}
 
-desktop_basic_apps:
-  pkg.installed:
-    - pkgs: {{ pkgs['desktop_basic'] }}
+{% if is_windows %}
+include:
+  - windows.bootstrap
+{% endif %}
+
+{{ install_pkgs('desktop_basic_apps', 'desktop_basic') }}

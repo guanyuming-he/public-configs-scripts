@@ -1,7 +1,10 @@
 # Graphics desktop applications to install
 
-{% from 'map.jinja' import pkgs %}
+{% from 'map.jinja' import install_pkgs, is_windows %}
 
-desktop_graphics_apps:
-  pkg.installed:
-    - pkgs: {{ pkgs['desktop_graphics'] }}
+{% if is_windows %}
+include:
+  - windows.bootstrap
+{% endif %}
+
+{{ install_pkgs('desktop_graphics_apps', 'desktop_graphics') }}

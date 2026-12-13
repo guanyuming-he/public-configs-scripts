@@ -75,7 +75,11 @@ def validate_data(data: Any) -> list[str]:
         except ValueError as exc:
             errors.append(f"{path}.key: {exc}")
 
+    seen_setting_ids: set[str] = set()
     for i, setting in enumerate(data.get("settings", [])):
+        if setting["id"] in seen_setting_ids:
+            errors.append(f"settings[{i}]: duplicate setting id {setting['id']!r}")
+        seen_setting_ids.add(setting["id"])
         spec = CORE_SETTINGS.get(setting["key"])
         if spec is None:
             errors.append(f"settings[{i}]: unknown setting key {setting['key']!r}")

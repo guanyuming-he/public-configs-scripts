@@ -33,7 +33,7 @@ newkeys=(
 	"${xfwm}/<Super>Right"		
 	"${xfwm}/<Super>Page_Up"	
 	"${cmds}/<Super>1"	
-	"${cmds}/<Primary><Shift>S"	
+	"${cmds}/<Super><Shift>S"	
 	"${cmds}/<Super>l"	
 )
 

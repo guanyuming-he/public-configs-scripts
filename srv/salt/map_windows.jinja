@@ -1,0 +1,152 @@
+{#
+  Windows package map (Chocolatey package ids).
+
+  Same conventions as the Debian map in map.jinja: the keys are the logical
+  package names used by the categories, the values say what they mean here:
+
+    'name'                             a package
+    {'name': 'x', 'version': '1.2.3'}  a package pinned to an exact version
+                                       (an optional 'opts': {...} is passed to
+                                       chocolatey.installed, e.g. package_args)
+    ['a', {...}]                       several packages
+    None                               deliberately unavailable on Windows: it
+                                       is named in the run output and skipped
+
+  A logical name that is missing from this map is ignored silently (it belongs
+  to another OS). Names that exist only on Windows appear only here.
+#}
+
+{# MinGW-w64 (winlibs build): gcc, g++, gfortran, gdb, binutils and
+   mingw32-make in one package. Pinned so that the GNU toolchain does not change
+   under a project between runs; bump it deliberately. #}
+{% set mingw = {'name': 'mingw', 'version': '16.1.0'} %}
+
+{% set windows_pkg_map = {} %}
+
+{# Desktop environments: not applicable. #}
+{% do windows_pkg_map.update({
+  'xfce4-base': None,
+  'xfce4-additional': None,
+  'kde-plasma': None,
+  'kde-standard': None,
+  'kde-full': None,
+}) %}
+
+{# Desktop applications. evince -> sumatrapdf is the closest viewer;
+   python_tinycss2 is a pip package, not available through Chocolatey. #}
+{% do windows_pkg_map.update({
+  'firefox': 'firefox',
+  'thunderbird': 'thunderbird',
+  'keepassxc': 'keepassxc',
+  'vlc': 'vlc',
+  'gimp': 'gimp',
+  'inkscape': 'inkscape',
+  'pstoedit': None,
+  'python_tinycss2': None,
+  'calibre': 'calibre',
+  'evince': 'sumatrapdf',
+}) %}
+
+{# Shell and basic utilities. Git for Windows provides Git Bash with bash,
+   bash-completion, less, gzip, tar and the coreutils (Git Bash only, they are
+   not put on the Windows PATH). tree.com is built into Windows. #}
+{% do windows_pkg_map.update({
+  'bash': 'git',
+  'bash_completion': 'git',
+  'less': 'git',
+  'tree': None,
+  'coreutils': 'git',
+  'gzip': 'git',
+  'tar': 'git',
+  'unzip': '7zip',
+  'xz_utils': '7zip',
+  '7zip': '7zip',
+  'cryptsetup': None,
+  'rsync': None,
+}) %}
+
+{# Network. The OpenSSH client is a built-in Windows feature. #}
+{% do windows_pkg_map.update({
+  'curl': 'curl',
+  'nmap': 'nmap',
+  'socat': None,
+  'tcpdump': None,
+  'wget': 'wget',
+  'dnsutils': None,
+  'openssh_client': None,
+}) %}
+
+{# System and security. The Windows certificate store replaces ca-certificates. #}
+{% do windows_pkg_map.update({
+  'lsof': None,
+  'nvme_cli': None,
+  'pciutils': None,
+  'smartmontools': 'smartmontools',
+  'usbutils': None,
+  'bc': None,
+  'ca_certificates': None,
+  'gnupg': 'gpg4win',
+}) %}
+
+{# Build and development. clangd ships with LLVM. pip and venv ship with
+   Python. python_jsonschema is a pip package. #}
+{% do windows_pkg_map.update({
+  'binutils': mingw,
+  'automake': None,
+  'autoconf': None,
+  'make': 'make',
+  'cmake': 'cmake',
+  'ninja': 'ninja',
+  'gcc': mingw,
+  'g++': mingw,
+  'bison': 'winflexbison3',
+  'flex': 'winflexbison3',
+  'gettext': None,
+  'libtool': None,
+  'pkgconf': 'pkgconfiglite',
+  'gdb': mingw,
+  'strace': None,
+  'ltrace': None,
+  'perl': 'strawberryperl',
+  'bear': None,
+  'clangd': 'llvm',
+  'gfortran': mingw,
+  'python': 'python',
+  'python_pip': 'python',
+  'python_venv': 'python',
+  'python_jsonschema': None,
+  'go': 'golang',
+  'default_jdk': 'temurin21',
+  'rustc': 'rustup.install',
+  'cargo': 'rustup.install',
+}) %}
+
+{# Toolchains: LLVM and MSVC (the GNU one is mingw above). #}
+{% do windows_pkg_map.update({
+  'clang': 'llvm',
+  'lld': 'llvm',
+  'lldb': 'llvm',
+  'llvm': 'llvm',
+  'msvc_build_tools': ['visualstudio2022buildtools', 'visualstudio2022-workload-vctools'],
+}) %}
+
+{# Editors. The Windows vim package already includes gvim. #}
+{% do windows_pkg_map.update({
+  'neovim': 'neovim',
+  'vim': 'vim',
+  'vim_gtk': 'vim',
+}) %}
+
+{# Packages that exist only on Windows. #}
+{% do windows_pkg_map.update({
+  'powershell_core': 'powershell-core',
+  'windows_terminal': 'microsoft-windows-terminal',
+  'sysinternals': 'sysinternals',
+  'powertoys': 'powertoys',
+}) %}
+
+{# Categories whose content differs on Windows from the neutral definition in
+   map.jinja. 'essential' is what the states themselves need in order to run. #}
+{% set windows_category_overrides = {
+  'essential': ['bash', 'make', 'python'],
+} %}

@@ -74,6 +74,14 @@ def _tool() -> str:
     return path
 
 
+def _run_external(*args: str) -> None:
+    if not shutil.which(args[0]):
+        raise RuntimeError(f"{args[0]} not found in PATH")
+    result = subprocess.run(args, capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"{args[0]} failed")
+
+
 def _run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     result = subprocess.run((_tool(), *args), capture_output=True, text=True)
     if check and result.returncode:
@@ -94,7 +102,9 @@ class Xfce4Backend:
         return {*WM_ACTIONS, *COMMAND_ACTIONS, "application.launch", "command.execute"}
 
     def supported_settings(self) -> set[str]:
-        return set()
+        return {"display.resolution", "input.key_repeat_delay_ms", "input.key_repeat_rate_hz",
+                "sound.output_volume_percent", "sound.output_muted", "notifications.enabled",
+                "notifications.do_not_disturb", "power.display_timeout_minutes"}
 
     @classmethod
     def _binding(cls, shortcut: Shortcut, action: ResolvedAction) -> tuple[str, str, str]:
@@ -201,7 +211,40 @@ class Xfce4Backend:
         }
 
     def apply_setting(self, setting: Setting) -> None:
-        raise NotImplementedError("XFCE settings are not implemented")
+        if setting.key in {"sound.output_volume_percent", "sound.output_muted"}:
+            if setting.key == "sound.output_volume_percent":
+                _run_external("pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{setting.value}%")
+            else:
+                _run_external("pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if setting.value else "0")
+        elif setting.key in {"notifications.enabled", "notifications.do_not_disturb"}:
+            prop = "/do-not-disturb" if setting.key.endswith("do_not_disturb") else "/show-notifications"
+            _run_external("xfconf-query", "-c", "xfce4-notifyd", "-p", prop, "--create", "-t", "bool", "-s", "true" if setting.value else "false")
+        elif setting.key == "power.display_timeout_minutes":
+            if os.environ.get("XDG_SESSION_TYPE", "x11").lower() == "wayland":
+                raise RuntimeError("XFCE power settings currently require xfconf and an X11 session")
+            _run_external("xfconf-query", "-c", "xfce4-power-manager", "-p", "/xfce4-power-manager/blank-on-ac", "--create", "-t", "int", "-s", str(setting.value))
+        elif os.environ.get("XDG_SESSION_TYPE", "x11").lower() == "wayland":
+            raise RuntimeError("XFCE display and repeat settings currently require an X11 session")
+        elif setting.key == "display.resolution":
+            value = setting.value
+            output = value.get("device_name")
+            if not output:
+                raise ValueError("display.resolution requires device_name on XFCE/X11 (e.g. HDMI-1)")
+            argv = ["xrandr", "--output", output, "--mode", f"{value['width']}x{value['height']}"]
+            if value.get("refresh_rate_hz") is not None:
+                argv += ["--rate", str(value["refresh_rate_hz"])]
+            _run_external(*argv)
+        elif setting.key in {"input.key_repeat_delay_ms", "input.key_repeat_rate_hz"}:
+            delay = setting.value if setting.key == "input.key_repeat_delay_ms" else None
+            rate = setting.value if setting.key == "input.key_repeat_rate_hz" else None
+            # Preserve the unspecified half of the current X11 repeat configuration.
+            current = subprocess.run(["xset", "q"], capture_output=True, text=True, check=True).stdout
+            import re
+            match = re.search(r"auto repeat delay: (\d+)    repeat rate: (\d+)", current)
+            old_delay, old_rate = (int(match.group(1)), int(match.group(2))) if match else (500, 30)
+            subprocess.run(["xset", "r", "rate", str(delay or old_delay), str(rate or old_rate)], check=True)
+        else:
+            raise LookupError(f"unsupported XFCE setting {setting.key!r}")
 
     def finalize(self) -> None:
         self._state_file.parent.mkdir(parents=True, exist_ok=True)

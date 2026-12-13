@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "applications": {
+    "terminal": {
+      "description": "Windows Terminal",
+      "launch": {
+        "windows": [
+          "wt.exe"
+        ]
+      }
+    },
+    "browser": {
+      "description": "Default browser",
+      "launch": {
+        "windows": [
+          "cmd.exe",
+          "/c",
+          "start",
+          "",
+          "https://example.com"
+        ]
+      }
+    }
+  },
+  "actions": {
+    "maximize": {
+      "type": "semantic",
+      "name": "window.maximize"
+    },
+    "close": {
+      "type": "semantic",
+      "name": "window.close"
+    },
+    "lock": {
+      "type": "semantic",
+      "name": "system.lock"
+    },
+    "terminal": {
+      "type": "semantic",
+      "name": "application.launch",
+      "parameters": {
+        "application": "terminal"
+      }
+    },
+    "browser": {
+      "type": "semantic",
+      "name": "application.launch",
+      "parameters": {
+        "application": "browser"
+      }
+    }
+  },
+  "shortcuts": [
+    {
+      "id": "maximize-window",
+      "key": "SUPER+UP",
+      "action": "maximize"
+    },
+    {
+      "id": "close-window",
+      "key": "ALT+F4",
+      "action": "close"
+    },
+    {
+      "id": "lock-session",
+      "key": "SUPER+L",
+      "action": "lock"
+    },
+    {
+      "id": "open-terminal",
+      "key": "CTRL+ALT+T",
+      "action": "terminal"
+    },
+    {
+      "id": "open-browser",
+      "key": "CTRL+ALT+B",
+      "action": "browser"
+    }
+  ],
+  "settings": [
+    {
+      "id": "dark-mode",
+      "key": "appearance.color_scheme",
+      "value": "dark"
+    },
+    {
+      "id": "display-mode",
+      "key": "display.resolution",
+      "value": {
+        "width": 2560,
+        "height": 1440,
+        "refresh_rate_hz": 144,
+        "device_name": "\\\\.\\DISPLAY1"
+      }
+    },
+    {
+      "id": "key-repeat-delay",
+      "key": "input.key_repeat_delay_ms",
+      "value": 400
+    },
+    {
+      "id": "key-repeat-rate",
+      "key": "input.key_repeat_rate_hz",
+      "value": 30
+    },
+    {
+      "id": "default-output-volume",
+      "key": "sound.output_volume_percent",
+      "value": 65
+    },
+    {
+      "id": "notifications-on",
+      "key": "notifications.enabled",
+      "value": true
+    },
+    {
+      "id": "display-idle-timeout",
+      "key": "power.display_timeout_minutes",
+      "value": 10
+    },
+    {
+      "id": "system-sleep-timeout",
+      "key": "power.sleep_timeout_minutes",
+      "value": 30
+    }
+  ]
+}

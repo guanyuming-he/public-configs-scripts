@@ -93,7 +93,8 @@ class KdeBackend:
         return {*NATIVE, "application.launch", "command.execute"}
 
     def supported_settings(self) -> set[str]:
-        return set()
+        return {"display.resolution", "input.key_repeat_delay_ms", "input.key_repeat_rate_hz",
+                "sound.output_volume_percent", "sound.output_muted"}
 
     @staticmethod
     def _target(shortcut: Shortcut, action: ResolvedAction) -> tuple[str, str]:
@@ -255,7 +256,37 @@ class KdeBackend:
             self._write(("services", desktop_id), "_launch", keys)
 
     def apply_setting(self, setting: Setting) -> None:
-        raise NotImplementedError("KDE settings are not implemented")
+        if setting.key == "sound.output_volume_percent":
+            _run(_tool("pactl"), "set-sink-volume", "@DEFAULT_SINK@", f"{setting.value}%")
+            return
+        if setting.key == "sound.output_muted":
+            _run(_tool("pactl"), "set-sink-mute", "@DEFAULT_SINK@", "1" if setting.value else "0")
+            return
+        if os.environ.get("XDG_SESSION_TYPE", "x11").lower() == "wayland":
+            raise RuntimeError("KDE display and repeat settings currently require an X11 session")
+        if setting.key == "display.resolution":
+            value = setting.value
+            output = value.get("device_name")
+            if not output:
+                raise ValueError("display.resolution requires device_name on KDE/X11 (e.g. DP-1)")
+            if not shutil.which("xrandr"):
+                raise RuntimeError("xrandr not found; display.resolution currently requires an X11 session")
+            argv = ["xrandr", "--output", output, "--mode", f"{value['width']}x{value['height']}"]
+            if value.get("refresh_rate_hz") is not None:
+                argv += ["--rate", str(value["refresh_rate_hz"])]
+            _run(*argv)
+        elif setting.key in {"input.key_repeat_delay_ms", "input.key_repeat_rate_hz"}:
+            if not shutil.which("xset"):
+                raise RuntimeError("xset not found; keyboard repeat settings require X11")
+            current = subprocess.run(["xset", "q"], capture_output=True, text=True, check=True).stdout
+            import re
+            match = re.search(r"auto repeat delay: (\d+)    repeat rate: (\d+)", current)
+            old_delay, old_rate = (int(match.group(1)), int(match.group(2))) if match else (500, 30)
+            delay = setting.value if setting.key == "input.key_repeat_delay_ms" else old_delay
+            rate = setting.value if setting.key == "input.key_repeat_rate_hz" else old_rate
+            _run(_tool("xset"), "r", "rate", str(delay), str(rate))
+        else:
+            raise LookupError(f"unsupported KDE setting {setting.key!r}")
 
     def finalize(self) -> None:
         """Persist ownership state and reload KDE's shortcut services."""

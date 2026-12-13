@@ -1,14 +1,17 @@
 # The vim.sls installs vim packages and configures vim.
 
 {% from "map.jinja" import user, home %}
-{% from "map.jinja" import pkgs %}
+{% from "map.jinja" import install_pkgs, is_windows %}
 
 include:
   - devel.git
+{% if is_windows %}
+  - windows.bootstrap
+{% endif %}
 
-vim_pkgs:
-  pkg.installed:
-    - pkgs: {{ pkgs['edit_vim'] }}
+{{ install_pkgs('vim_pkgs', 'edit_vim') }}
+
+{% if not is_windows %}
 
 vim_dir:
   file.recurse:
@@ -65,4 +68,5 @@ vim_ale:
     - rev: master
     - user: {{user}}
     - require:
-      - pkgs: devel_git_pkgs
+      - sls: devel.git
+{% endif %}

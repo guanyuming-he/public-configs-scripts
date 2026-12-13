@@ -55,6 +55,23 @@ class SettingSpec:
 
 
 CORE_SETTINGS: dict[str, SettingSpec] = {
+    "input.key_repeat_delay_ms": SettingSpec("input.key_repeat_delay_ms", {"type": "integer", "minimum": 0, "maximum": 1000}),
+    "input.key_repeat_rate_hz": SettingSpec("input.key_repeat_rate_hz", {"type": "integer", "minimum": 1, "maximum": 50}),
     "appearance.color_scheme": SettingSpec("appearance.color_scheme", {"enum": ["light", "dark"]}),
-    "input.key_repeat_delay_ms": SettingSpec("input.key_repeat_delay_ms", {"type": "integer", "minimum": 0}),
+    "sound.output_volume_percent": SettingSpec("sound.output_volume_percent", {"type": "integer", "minimum": 0, "maximum": 100}),
+    "sound.output_muted": SettingSpec("sound.output_muted", {"type": "boolean"}),
+    "notifications.enabled": SettingSpec("notifications.enabled", {"type": "boolean"}),
+    "notifications.do_not_disturb": SettingSpec("notifications.do_not_disturb", {"type": "boolean"}),
+    "power.display_timeout_minutes": SettingSpec("power.display_timeout_minutes", {"type": "integer", "minimum": 0, "maximum": 1440}),
+    "power.sleep_timeout_minutes": SettingSpec("power.sleep_timeout_minutes", {"type": "integer", "minimum": 0, "maximum": 1440}),
+    "display.resolution": SettingSpec("display.resolution", {
+        "type": "object", "additionalProperties": False,
+        "required": ["width", "height"],
+        "properties": {
+            "width": {"type": "integer", "minimum": 640, "maximum": 16384},
+            "height": {"type": "integer", "minimum": 480, "maximum": 16384},
+            "refresh_rate_hz": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+            "device_name": {"type": "string", "minLength": 1}
+        }
+    }),
 }

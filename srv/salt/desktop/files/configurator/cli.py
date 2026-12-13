@@ -24,7 +24,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "validate":
         print(f"Valid configuration: {len(config.shortcuts)} shortcuts, "
-              f"{len(config.actions)} actions, {len(config.applications)} applications")
+              f"{len(config.actions)} actions, {len(config.applications)} applications, "
+              f"{len(config.settings)} settings")
         return 0
 
     report = apply_configuration(config, BACKENDS[args.backend](), dry_run=args.dry_run)
