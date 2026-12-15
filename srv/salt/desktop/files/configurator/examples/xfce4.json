@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "applications": {
+    "browser": {"description": "Web browser", "launch": {"xfe4": ["firefox"]}},
+    "terminal": {"description": "Terminal", "launch": {"xfe4": ["xfce4-terminal"]}},
+    "files": {"description": "File manager", "launch": {"xfe4": ["thunar"]}},
+    "settings": {"description": "System settings", "launch": {"xfe4": ["xfce4-settings-manager"]}},
+    "runner": {"description": "Command runner / search", "launch": {"xfe4": ["xfce4-appfinder"]}}
+  },
+  "actions": {
+    "maximize": {"type": "semantic", "name": "window.maximize"},
+    "minimize": {"type": "semantic", "name": "window.minimize"},
+    "close": {"type": "semantic", "name": "window.close"},
+    "tile-left": {"type": "semantic", "name": "window.tile_left"},
+    "tile-right": {"type": "semantic", "name": "window.tile_right"},
+    "tile-top": {"type": "semantic", "name": "window.tile_top"},
+    "tile-bottom": {"type": "semantic", "name": "window.tile_bottom"},
+    "next-screen": {"type": "semantic", "name": "window.move_next_screen"},
+    "prev-screen": {"type": "semantic", "name": "window.move_previous_screen"},
+    "show-desktop": {"type": "semantic", "name": "desktop.show"},
+    "overview": {"type": "semantic", "name": "overview.toggle"},
+    "next-workspace": {"type": "semantic", "name": "workspace.next"},
+    "prev-workspace": {"type": "semantic", "name": "workspace.previous"},
+    "lock": {"type": "semantic", "name": "system.lock"},
+    "screenshot": {"type": "semantic", "name": "screenshot.capture"}
+  },
+  "shortcuts": [
+    {"id": "win-maximize", "key": "SUPER+UP", "action": "tile-top"},
+    {"id": "win-minimize", "key": "SUPER+DOWN", "action": "tile-bottom"},
+    {"id": "win-tile-left", "key": "SUPER+LEFT", "action": "tile-left"},
+    {"id": "win-tile-right", "key": "SUPER+RIGHT", "action": "tile-right"},
+    {"id": "win-tile-top", "key": "SUPER+PAGEUP", "action": "maximize"},
+    {"id": "win-tile-bottom", "key": "SUPER+PAGEDOWN", "action": "minimize"},
+    {"id": "win-next-screen", "key": "SUPER+SHIFT+RIGHT", "action": "next-screen"},
+    {"id": "win-prev-screen", "key": "SUPER+SHIFT+LEFT", "action": "prev-screen"},
+    {"id": "win-close", "key": "ALT+F4", "action": "close"},
+    {"id": "show-desktop", "key": "SUPER+D", "action": "show-desktop"},
+    {"id": "overview", "key": "SUPER+TAB", "action": "overview"},
+    {"id": "next-workspace", "key": "SUPER+CTRL+RIGHT", "action": "next-workspace"},
+    {"id": "prev-workspace", "key": "SUPER+CTRL+LEFT", "action": "prev-workspace"},
+    {"id": "lock", "key": "SUPER+L", "action": "lock"},
+    {"id": "screenshot-region", "key": "SUPER+SHIFT+S", "action": "screenshot"},
+    {"id": "open-files", "key": "SUPER+E", "action": "launch-files"},
+    {"id": "open-runner", "key": "SUPER+R", "action": "launch-runner"},
+    {"id": "open-settings", "key": "SUPER+I", "action": "launch-settings"}
+  ]
+}
+

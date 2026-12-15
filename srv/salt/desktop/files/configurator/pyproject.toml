@@ -1,0 +1,15 @@
+[tool.ruff]
+line-length = 79
+indent-width = 4
+
+[tool.ruff.format]
+indent-style = "tab"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = [
+	"W191",  # tab-indentation: conflicts with indent-style = "tab"
+	"E111",  # indentation not a multiple of indent-width (spaces-based check)
+	"E114",
+	"E117",  # over-indented: a tab counts as indent-width columns
+]
