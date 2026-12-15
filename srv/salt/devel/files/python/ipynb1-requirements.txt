@@ -1,0 +1,24 @@
+# Core
+numpy
+pandas
+
+# Plotting
+matplotlib
+seaborn
+plotly
+
+# Statistics
+scipy
+statsmodels
+
+# File I/O
+openpyxl
+pyarrow
+
+# Jupyter
+jupyterlab
+ipykernel
+ipywidgets
+jupytext
+jupyterlab-lsp
+python-lsp-server
