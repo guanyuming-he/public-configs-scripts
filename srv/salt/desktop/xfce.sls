@@ -1,6 +1,9 @@
-{% from "map.jinja" import user, home, install_pkgs %}
+{% from "map.jinja" import user, home, install_pkgs, desktop_flavor %}
 
-{{ install_pkgs('xfce_pkgs', 'xfce4-standard') }}
+include:
+  - desktop.configurator
+
+{{ install_pkgs('xfce_pkgs', 'xfce_' ~ desktop_flavor) }}
 
 
 xfce_launch_or_focus_script:
@@ -21,3 +24,5 @@ setup_xfce:
         python3 -m desktop-configurator apply --backend xfce
         --overlay ./desktop-configurator/examples/xfce4.json
         ./desktop-configurator/examples/common.json
+    - require:
+      - sls: desktop.configurator

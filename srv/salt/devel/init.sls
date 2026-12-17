@@ -1,5 +1,5 @@
-{% from 'map.jinja' import is_windows %}
-{% set roles = grains.get('devel', []) %}
+{% from 'map.jinja' import is_windows, lists %}
+{% set roles = lists['devel'] %}
 
 {% set unsup_win = ['texlive', 'spack'] %}
 

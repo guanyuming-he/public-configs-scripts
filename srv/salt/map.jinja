@@ -3,7 +3,15 @@
 {% set os_fam = grains.os_family %}
 {% set is_windows = os_fam == 'Windows' %}
 {# Windows always has a desktop: the desktop app categories are installed there. #}
-{% set desktop = 'windows' if is_windows else grains.get('desktop', '').lower() %}
+{% set desktop = 'windows' if is_windows else (grains.get('desktop') or '') | lower %}
+
+{# List grains accept a string or a list, and duplicates are dropped. #}
+{% set lists = {} %}
+{% for key in ['devel', 'devel_categories', 'desktop_apps', 'utility', 'editor',
+               'toolchain', 'pkg_extra', 'pkg_exclude'] %}
+{% set value = grains.get(key) or [] %}
+{% do lists.update({key: ([value] if value is string else value) | unique | list}) %}
+{% endfor %}
 
 {% set user = grains.get('main_user') %}
 {% if not user %}
@@ -11,6 +19,9 @@
 {% endif %}
 
 {% set user_info = salt['user.info'](user) %}
+{% if not is_windows and not user_info.get('home') %}
+{% do raise("Grain main_user: user '" ~ user ~ "' does not exist") %}
+{% endif %}
 {# Only the Windows value is tolerant: file states are not ported there yet. #}
 {% set home = (user_info.get('home') or user_info.get('profile') or '') if is_windows else user_info['home'] %}
 
@@ -105,6 +116,61 @@
     'lld': 'lld',
     'lldb': 'lldb',
     'llvm': 'llvm',
+
+    'ninja': 'ninja-build',
+    'virtualenv': 'python3-virtualenv',
+    'emacs': 'emacs',
+    'zstd': 'zstd',
+
+    'ripgrep': 'ripgrep',
+    'fd': 'fd-find',
+    'fzf': 'fzf',
+    'bat': 'bat',
+    'jq': 'jq',
+    'htop': 'htop',
+    'btop': 'btop',
+    'iotop': 'iotop-c',
+    'ncdu': 'ncdu',
+    'tmux': 'tmux',
+    'mtr': 'mtr-tiny',
+    'iperf3': 'iperf3',
+    'whois': 'whois',
+    'aria2': 'aria2',
+    'restic': 'restic',
+    'rclone': 'rclone',
+    'ntfs_3g': 'ntfs-3g',
+    'exfat': 'exfatprogs',
+
+    'shellcheck': 'shellcheck',
+    'shfmt': 'shfmt',
+    'clang_format': 'clang-format',
+    'clang_tidy': 'clang-tidy',
+    'cppcheck': 'cppcheck',
+    'pre_commit': 'pre-commit',
+    'ccache': 'ccache',
+    'patch': 'patch',
+    'just': 'just',
+    'hyperfine': 'hyperfine',
+    'git_lfs': 'git-lfs',
+    'gh': 'gh',
+    'valgrind': 'valgrind',
+    'perf': 'linux-perf',
+    'doxygen': 'doxygen',
+    'graphviz': 'graphviz',
+    'pandoc': 'pandoc',
+    'nodejs': 'nodejs',
+    'npm': 'npm',
+    'podman': 'podman',
+    'podman_compose': 'podman-compose',
+    'sqlite': 'sqlite3',
+
+    'ffmpeg': 'ffmpeg',
+    'mpv': 'mpv',
+    'obs_studio': 'obs-studio',
+    'audacity': 'audacity',
+    'libreoffice': 'libreoffice',
+    'meld': 'meld',
+    'wireshark': 'wireshark',
   },
 
   'Windows': windows_pkg_map,
@@ -113,6 +179,11 @@
 {% if os_fam not in pkg_map %}
 {% do raise('No package map for os_family ' ~ os_fam) %}
 {% endif %}
+
+{# Grain pkg_override: {os_family: {logical name: value}}, same value forms as
+   the maps. It changes an entry or defines a new logical name. #}
+{% set overrides = grains.get('pkg_override') or {} %}
+{% do pkg_map[os_fam].update(overrides.get(os_fam, {})) %}
 {% set pkg = pkg_map[os_fam] %}
 
 {# Every logical package name that exists on at least one OS. Names are checked
@@ -124,29 +195,49 @@
 {% if name not in all_names %}{% do all_names.append(name) %}{% endif %}
 {% endfor %}
 {% endfor %}
+{% for os_map in overrides.values() %}
+{% for name in os_map %}
+{% if name not in all_names %}{% do all_names.append(name) %}{% endif %}
+{% endfor %}
+{% endfor %}
 
 {# OS neutral categories: lists of logical package names, the union over all
    OSes. What a name means on this OS is decided by pkg_map above.
    devel_build, devel_debug, devel_c++ and devel_fortran also receive the
-   packages of the selected toolchain(s), see toolchain_defs below. #}
+   packages of the selected toolchain(s), see toolchain_defs below.
+   The desktop_flavor grain picks <desktop>_<flavor>; XFCE has nothing above
+   standard, so its full equals standard. #}
 {% set categories = {
   'essential': ['bash', 'make', 'gcc', 'python_jsonschema'],
 
-  'xfce4-standard': ['xfce4-base', 'xfce4-additional'],
-  'kde-standard': ['kde-standard'],
+  'xfce_minimal': ['xfce4-base'],
+  'xfce_standard': ['xfce4-base', 'xfce4-additional'],
+  'xfce_full': ['xfce4-base', 'xfce4-additional'],
+  'kde_minimal': ['kde-plasma'],
+  'kde_standard': ['kde-standard'],
+  'kde_full': ['kde-full'],
 
   'desktop_basic': ['firefox', 'thunderbird', 'keepassxc', 'vlc', 'python_jsonschema', 'powertoys'],
   'desktop_graphics': ['gimp', 'inkscape', 'pstoedit', 'python_tinycss2'],
   'desktop_document': ['calibre', 'evince'],
+  'desktop_office': ['libreoffice'],
+  'desktop_media': ['ffmpeg', 'mpv', 'obs_studio', 'audacity'],
+  'desktop_devtools': ['meld', 'wireshark'],
 
   'utility_shell': ['less', 'tree', 'powershell_core', 'windows_terminal'],
-  'utility_archive': ['gzip', 'tar', 'unzip', '7zip', 'xz_utils'],
+  'utility_archive': ['gzip', 'tar', 'unzip', '7zip', 'xz_utils', 'zstd'],
   'utility_storage': ['cryptsetup', 'rsync'],
   'utility_scripting': ['python_pip', 'python_venv'],
   'utility_network': ['curl', 'nmap', 'socat', 'tcpdump', 'wget', 'dnsutils', 'openssh_client'],
   'utility_system': ['coreutils', 'lsof', 'nvme_cli', 'pciutils', 'smartmontools', 'usbutils', 'sysinternals'],
   'utility_security': ['ca_certificates', 'gnupg'],
   'utility_math': ['bc'],
+  'utility_search': ['ripgrep', 'fd', 'fzf', 'bat', 'jq'],
+  'utility_monitor': ['htop', 'btop', 'iotop', 'ncdu', 'windirstat'],
+  'utility_terminal': ['tmux'],
+  'utility_netdiag': ['mtr', 'iperf3', 'whois', 'aria2'],
+  'utility_backup': ['rsync', 'restic', 'rclone'],
+  'utility_filesystem': ['ntfs_3g', 'exfat'],
 
   'devel_build': ['automake', 'autoconf', 'make', 'cmake', 'ninja', 'bison', 'flex', 'gettext', 'libtool', 'pkgconf'],
   'devel_debug': ['strace', 'ltrace'],
@@ -155,15 +246,27 @@
   'devel_c++': ['bear', 'clangd'],
   'devel_fortran': [],
   'devel_git': ['git'],
-  'devel_python': ['python_pip', 'python_venv'],
+  'devel_python': ['python_pip', 'python_venv', 'virtualenv'],
   'devel_go': ['go'],
   'devel_java': ['default_jdk'],
   'devel_rust': ['rustc', 'cargo'],
+  'devel_node': ['nodejs', 'npm'],
+  'devel_containers': ['podman', 'podman_compose'],
+  'devel_database': ['sqlite'],
+  'devel_docs': ['doxygen', 'graphviz', 'pandoc'],
+  'devel_lint': ['shellcheck', 'shfmt', 'clang_format', 'clang_tidy', 'cppcheck', 'pre_commit'],
+  'devel_tools': ['ccache', 'patch', 'just', 'hyperfine'],
+  'devel_git_extra': ['git_lfs', 'gh'],
+  'devel_profile': ['valgrind', 'perf'],
 
   'shell_bash': ['bash', 'bash_completion'],
 
   'edit_nvim': ['neovim'],
   'edit_vim': ['vim', 'vim_gtk'],
+  'edit_emacs': ['emacs'],
+
+  'gpg': ['gnupg'],
+  'extra': lists['pkg_extra'],
 } %}
 {% do categories.update(windows_category_overrides if is_windows else {}) %}
 
@@ -174,15 +277,14 @@
    skipped, so one grains file can list e.g. [msvc, gnu] for both. #}
 {% set toolchain_defs = {
   'gnu': {'build': ['gcc', 'binutils'], 'debug': ['gdb'], 'c++': ['g++'], 'fortran': ['gfortran']},
-  'llvm': {'build': ['clang', 'lld', 'llvm'], 'debug': ['lldb']},
-  'msvc': {'build': ['msvc_build_tools']},
+  'llvm': {'build': ['clang', 'lld', 'llvm'], 'debug': ['lldb'], 'c++': ['clang', 'lld']},
+  'msvc': {'build': ['msvc_build_tools'], 'c++': ['msvc_build_tools']},
 } %}
 {% set toolchain_parts = {
   'devel_build': 'build', 'devel_debug': 'debug', 'devel_c++': 'c++', 'devel_fortran': 'fortran',
 } %}
 
-{% set tc_grain = grains.get('toolchain') or (['msvc'] if is_windows else ['gnu']) %}
-{% set tc_selected = [tc_grain] if tc_grain is string else tc_grain %}
+{% set tc_selected = lists['toolchain'] or (['msvc'] if is_windows else ['gnu']) %}
 {% set toolchain = [] %}
 {% for t in tc_selected %}
 {% if t not in toolchain_defs %}
@@ -201,7 +303,7 @@
 {# Resolve every category for this OS.
      resolved[category] -> [{'name': ..., 'version': ..., 'opts': ...}, ...]
      skipped[category]  -> logical names deliberately unavailable here (None)
-   Names missing from this OS's map are ignored silently. A package listed
+   Names in grain pkg_exclude are left out. A package listed
    twice is installed once; two different pins for one package are an error. #}
 {% set resolved = {} %}
 {% set skipped = {} %}
@@ -220,8 +322,8 @@
 {% if n not in all_names %}
 {% do raise("Unknown package '" ~ n ~ "' in category " ~ cat) %}
 {% endif %}
-{% if n in pkg %}
-{% if pkg[n] is none %}
+{% if n not in lists['pkg_exclude'] %}
+{% if n not in pkg or pkg[n] is none %}
 {% if n not in skip %}{% do skip.append(n) %}{% endif %}
 {% else %}
 {% set raw = pkg[n] %}
@@ -255,6 +357,35 @@
 {% do pkgs.update({cat: ents | map(attribute='name') | list}) %}
 {% endfor %}
 
+{# Grain values nothing would act on. bootstrap.sls reports them. #}
+{% set role_states = ['python', 'texlive', 'spack'] %}
+{% set grain_warnings = [] %}
+{% for app in lists['desktop_apps'] %}
+{% if 'desktop_' ~ app not in categories %}{% do grain_warnings.append('desktop_apps: ' ~ app) %}{% endif %}
+{% endfor %}
+{% for role in lists['devel'] %}
+{% if 'devel_' ~ role not in categories and role not in role_states %}{% do grain_warnings.append('devel: ' ~ role) %}{% endif %}
+{% endfor %}
+{% for e in lists['editor'] %}
+{% if 'edit_' ~ e not in categories %}{% do grain_warnings.append('editor: ' ~ e) %}{% endif %}
+{% endfor %}
+{% for n in lists['pkg_exclude'] %}
+{% if n not in all_names %}{% do grain_warnings.append('pkg_exclude: ' ~ n) %}{% endif %}
+{% endfor %}
+{% if not is_windows and desktop not in ['', 'xfce', 'kde'] %}
+{% do grain_warnings.append('desktop: ' ~ desktop) %}
+{% endif %}
+
+{% set desktop_flavor = grains.get('desktop_flavor') or 'standard' %}
+{% if desktop_flavor not in ['minimal', 'standard', 'full'] %}
+{% do raise("Unknown value '" ~ desktop_flavor ~ "' in grain desktop_flavor (known: minimal, standard, full)") %}
+{% endif %}
+
+{# One missing name makes apt fail a whole pkg.installed state, so names
+   without an install candidate are dropped beforehand. Without downloaded
+   package lists nothing can be judged, so nothing is filtered. #}
+{% set apt_lists = os_fam == 'Debian' and salt['file.find']('/var/lib/apt/lists', type='f', name='*_Packages*') %}
+
 {#
   install_pkgs(state_id, category, unless=none)
 
@@ -264,8 +395,10 @@
              <state_id>__<package>, plus a test.nop called <state_id> that
              requires all of them, so other states can `require: sls:` or
              order against the whole group.
-  Packages without an equivalent on this OS produce a notification state
-  <state_id>_unsupported listing them.
+  Packages without an equivalent on this OS, or (Debian) without an install
+  candidate in APT, are listed by a notification state <state_id>_unsupported.
+  Chocolatey cannot be asked before it is installed, so on Windows a package
+  missing from the repository shows as that one state failing.
 
   `unless` is only applied on non-Windows systems.
 #}
@@ -274,7 +407,19 @@
 {%- do raise('Unknown package category: ' ~ category) -%}
 {%- endif -%}
 {%- set entries = resolved[category] -%}
-{%- set skipped_names = skipped[category] %}
+{%- set skipped_names = skipped[category] | list %}
+{%- if apt_lists and entries %}
+{%- set output = salt['cmd.run'](['apt-cache', 'policy'] + (entries | map(attribute='name') | list), python_shell=False, env={'LC_ALL': 'C'}) %}
+{%- set found = [] %}
+{%- set current = namespace(name='') %}
+{%- for line in output.splitlines() %}
+{%- if not line.startswith(' ') %}{% set current.name = line.rstrip(':') %}
+{%- elif line.strip().startswith('Candidate:') and not line.endswith('(none)') %}{% do found.append(current.name) %}
+{%- endif %}
+{%- endfor %}
+{%- for e in entries if e['name'] not in found %}{% do skipped_names.append(e['name']) %}{% endfor %}
+{%- set entries = entries | selectattr('name', 'in', found) | list %}
+{%- endif %}
 {%- if is_windows %}
 {%- for e in entries %}
 {{ state_id }}__{{ e['name'] }}:
@@ -311,8 +456,9 @@
   test.nop
 {%- endif %}
 {%- if skipped_names %}
+{%- do salt['log.warning'](state_id ~ ': skipping unavailable packages: ' ~ skipped_names | join(', ')) %}
 {{ state_id }}_unsupported:
   test.show_notification:
-    - text: {{ ('Skipped on ' ~ os_fam ~ ' (no equivalent package): ' ~ skipped_names | join(', ')) | json }}
+    - text: {{ ('WARNING: not available on ' ~ os_fam ~ ', skipped: ' ~ skipped_names | join(', ')) | json }}
 {%- endif %}
 {% endmacro %}

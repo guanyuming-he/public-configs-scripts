@@ -9,4 +9,4 @@ desktop_configurator:
     - user: {{user}}
     - group: {{user}}
     - dirmode: '0755'
-    - file: '0644'
+    - file_mode: '0644'

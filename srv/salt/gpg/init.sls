@@ -1,8 +1,6 @@
-{% from "map.jinja" import user, home, pkg %}
+{% from "map.jinja" import user, home, install_pkgs %}
 
-gpg_pkg:
-  pkg.installed:
-    - pkgs: {{ pkg['gnupg'] | json }}
+{{ install_pkgs('gpg_pkg', 'gpg') }}
 
 gpg_dir:
   file.recurse:
@@ -38,4 +36,4 @@ gpg_import_public_keys:
     - onchanges:
       - file: gpg_key_files
     - require:
-      - pkg: gpg_pkg
+      - gpg_pkg

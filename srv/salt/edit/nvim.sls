@@ -28,9 +28,8 @@ nvim_lspconfig:
   git.latest:
     - name: https://github.com/neovim/nvim-lspconfig
     - target: {{home}}/.config/nvim/pack/nvim/start/nvim-lspconfig
-    - require:
-      - file: nvim_dir
     - user: {{user}}
     - require:
+      - file: nvim_dir
       - sls: devel.git
 {% endif %}

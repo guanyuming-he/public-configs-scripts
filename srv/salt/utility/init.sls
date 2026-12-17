@@ -1,6 +1,6 @@
-{% set selected = grains.get('utility', []) %}
+{% from 'map.jinja' import lists %}
 
-{% if selected %}
+{% if lists['utility'] %}
 include:
   - utility.pkgs
 {% endif %}
