@@ -43,6 +43,8 @@ one key, see `keys.py`). Actions and settings are listed in `registry.py`.
 
 * Unsupported action / setting / key, or an application without a launch
   command for the backend: skipped, with a warning.
+* A slot or one-shot setting that cannot be applied is skipped with a
+  warning; other items continue to apply.
 * The configuration wins. A key held by something else is taken over; what
   was there is recorded in a ledger (`<state dir>/desktop-config/<backend>.ledger.json`).
 * An item removed from the configuration is restored from the ledger, unless
@@ -60,6 +62,7 @@ only be applied (volume, display mode, power plan) are one-shot *steps*.
 | Item | KDE | XFCE | Windows |
 |---|---|---|---|
 | window.maximize / minimize / close | yes | yes | yes |
+| window.fullscreen / keep_above | yes | yes | yes |
 | window.tile_* | yes | yes | yes (Win+arrow) |
 | window.move_*_screen | yes | - | yes |
 | window.move_*_workspace | yes | yes | - |
@@ -68,7 +71,7 @@ only be applied (volume, display mode, power plan) are one-shot *steps*.
 | overview.toggle | yes | - | yes |
 | system.lock, screenshot.region | yes | yes | yes (Win+L is reserved) |
 | application.launch | yes | yes | yes |
-| appearance.color_scheme | - | - | yes |
+| appearance.color_scheme | yes (Breeze) | - | yes |
 | display.resolution | yes (`device_name`) | yes (`device_name`, X11) | yes |
 | input.key_repeat_* | yes | yes | yes (native steps) |
 | sound.output_* | yes (`pactl`) | yes (`pactl`) | yes (`pycaw`) |

@@ -1,6 +1,38 @@
 {
   "schema_version": 2,
   "settings": {
-    "display.resolution": {"width": 2560, "height": 1440, "refresh_rate_hz": 144, "device_name": "\\\\.\\DISPLAY1"}
+    "display.resolution": {
+      "width": 2560,
+      "height": 1440,
+      "refresh_rate_hz": 144,
+      "device_name": "\\\\.\\DISPLAY1"
+    },
+    "appearance.color_scheme": "dark",
+    "notifications.enabled": true,
+    "power.display_timeout_minutes": 15,
+    "power.sleep_timeout_minutes": 0
+  },
+  "shortcuts": [
+    {
+      "key": "SUPER+SPACE",
+      "action": "overview.toggle"
+    },
+    {
+      "key": "SUPER+ESC",
+      "action": "application.launch",
+      "parameters": {
+        "application": "task-manager"
+      }
+    }
+  ],
+  "applications": {
+    "task-manager": {
+      "description": "Task Manager",
+      "launch": {
+        "windows": [
+          "taskmgr.exe"
+        ]
+      }
+    }
   }
 }

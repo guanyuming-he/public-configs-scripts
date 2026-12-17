@@ -15,6 +15,8 @@ ACTIONS: dict[str, dict] = {
 		"window.minimize",
 		"window.restore",
 		"window.close",
+		"window.fullscreen",
+		"window.keep_above",
 		"window.tile_left",
 		"window.tile_right",
 		"window.tile_top",

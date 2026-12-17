@@ -38,6 +38,8 @@ NATIVE = {
 	"window.maximize": ("kwin", "Window Maximize"),
 	"window.minimize": ("kwin", "Window Minimize"),
 	"window.close": ("kwin", "Window Close"),
+	"window.fullscreen": ("kwin", "Window Fullscreen"),
+	"window.keep_above": ("kwin", "Window Above Other Windows"),
 	"window.tile_left": ("kwin", "Window Quick Tile Left"),
 	"window.tile_right": ("kwin", "Window Quick Tile Right"),
 	"window.tile_top": ("kwin", "Window Quick Tile Top"),
@@ -58,6 +60,7 @@ NATIVE = {
 }
 
 SETTINGS = {
+	"appearance.color_scheme",
 	"display.resolution",
 	"input.key_repeat_delay_ms",
 	"input.key_repeat_rate_hz",
@@ -236,6 +239,11 @@ class KdeBackend:
 		return plan
 
 	def _plan_settings(self, plan: Plan, settings: Mapping[str, Any]) -> None:
+		color_scheme = settings.get("appearance.color_scheme")
+		if color_scheme is not None:
+			name = "BreezeLight" if color_scheme == "light" else "BreezeDark"
+			plan.slots[_slot("kdeglobals", "General", "ColorScheme")] = name
+
 		delay = settings.get("input.key_repeat_delay_ms")
 		rate = settings.get("input.key_repeat_rate_hz")
 		if delay is not None:
