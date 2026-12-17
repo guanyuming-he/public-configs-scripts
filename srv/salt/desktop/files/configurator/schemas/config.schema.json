@@ -2,15 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.invalid/desktop-config/config.schema.json",
   "title": "Desktop configuration",
-  "description": "Platform-independent desired desktop configuration.",
+  "description": "Shape of the unified configuration and of every per-backend overlay. Overlay entries override the unified ones by shortcut key / setting key / application id; null removes an entry.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "applications", "actions", "shortcuts"],
+  "required": ["schema_version"],
   "properties": {
-    "schema_version": {"const": 1},
+    "schema_version": {"const": 2},
     "applications": {
       "type": "object",
-      "description": "Application identifiers available for reference by actions.",
+      "description": "Applications that shortcuts can launch.",
       "propertyNames": {"pattern": "^[a-z][a-z0-9_.-]*$"},
       "additionalProperties": {
         "type": "object",
@@ -19,90 +19,31 @@
           "description": {"type": "string"},
           "launch": {
             "type": "object",
-            "description": "Per-backend launch command (argv), keyed by backend name.",
+            "description": "Launch argv per backend name (kde, xfce4, windows).",
             "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 1}
           }
         }
       }
     },
-    "actions": {
-      "type": "object",
-      "description": "Named action instances that shortcuts and other bindings can reference.",
-      "propertyNames": {"pattern": "^[a-z][a-z0-9_.-]*$"},
-      "additionalProperties": {
-        "type": "object",
-        "required": ["type"],
-        "properties": {"type": {"enum": ["semantic", "command", "extension"]}},
-        "allOf": [
-          {
-            "if": {"properties": {"type": {"const": "semantic"}}},
-            "then": {
-              "additionalProperties": false,
-              "required": ["name"],
-              "properties": {
-                "type": true,
-                "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
-                "parameters": {"type": "object"}
-              }
-            }
-          },
-          {
-            "if": {"properties": {"type": {"const": "command"}}},
-            "then": {
-              "additionalProperties": false,
-              "required": ["application"],
-              "properties": {
-                "type": true,
-                "application": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
-                "arguments": {"type": "array", "items": {"type": "string"}}
-              }
-            }
-          },
-          {
-            "if": {"properties": {"type": {"const": "extension"}}},
-            "then": {
-              "additionalProperties": false,
-              "required": ["name"],
-              "properties": {
-                "type": true,
-                "name": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*\\.[a-z][a-z0-9_.-]*$"},
-                "parameters": {"type": "object"}
-              }
-            }
-          }
-        ]
-      }
-    },
     "shortcuts": {
       "type": "array",
+      "description": "Identified by key combination. In an overlay, action null removes the shortcut.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "key", "action"],
+        "required": ["key", "action"],
         "properties": {
-          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
-          "description": {"type": "string"},
           "key": {"type": "string", "minLength": 1},
-          "action": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
-          "enabled": {"type": "boolean", "default": true}
+          "action": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+          "parameters": {"type": "object"},
+          "description": {"type": "string"}
         }
       }
     },
     "settings": {
-      "type": "array",
-      "description": "Declarative desktop settings; keys come from registry.CORE_SETTINGS.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["id", "key", "value"],
-        "properties": {
-          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
-          "description": {"type": "string"},
-          "key": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
-          "value": {},
-          "enabled": {"type": "boolean", "default": true}
-        }
-      }
+      "type": "object",
+      "description": "Setting key (see registry.SETTINGS) to value. In an overlay, null removes the setting.",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"}
     }
   }
 }

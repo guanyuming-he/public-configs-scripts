@@ -1,21 +1,27 @@
 """Windows 10/11 backend.
 
-Global shortcuts are implemented by an AutoHotkey v2 script. Display mode and
-keyboard repeat settings use Win32 APIs, and the color scheme uses per-user
-Windows theme registry values. No Windows-only modules are imported on Linux.
+Shortcuts: one generated AutoHotkey v2 script (plus a Startup launcher), both
+managed as file slots (`file:<path>`). Color scheme and notifications are
+registry slots (`reg:HKCU\\<key>\\<value>`). Display mode, key repeat, power
+and sound are applied as one-shot steps. Windows-only modules are imported
+lazily so this file can be imported anywhere.
 """
 
 import ctypes
 import os
 import shutil
+import struct
 import subprocess
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
-from ..backend import BACKENDS, ResolvedAction
-from ..model import DesktopConfiguration, Setting, Shortcut
+from ..backend import BACKENDS, Binding, Plan
+from ..keys import KeyCombination, is_plain
+from ._common import MARKER, read_file, write_file
 
-
-# These actions have direct, predictable AutoHotkey v2 equivalents.
+# Actions with a direct AutoHotkey v2 equivalent. The Send() ones trigger
+# Windows' own shortcut, so they also work on keys other than the native one.
 AHK_ACTIONS = {
 	"window.maximize": 'WinMaximize("A")',
 	"window.minimize": 'WinMinimize("A")',
@@ -25,11 +31,31 @@ AHK_ACTIONS = {
 	"window.tile_right": 'Send("#{Right}")',
 	"window.tile_top": 'Send("#{Up}")',
 	"window.tile_bottom": 'Send("#{Down}")',
-	"system.lock": 'DllCall("LockWorkStation")',
+	"window.move_next_screen": 'Send("#+{Right}")',
+	"window.move_previous_screen": 'Send("#+{Left}")',
 	"desktop.show": 'Send("#d")',
+	"overview.toggle": 'Send("#{Tab}")',
 	"workspace.next": 'Send("^#{Right}")',
 	"workspace.previous": 'Send("^#{Left}")',
-	"screenshot.capture": 'Run("ms-screenclip:")',
+	"system.lock": 'DllCall("LockWorkStation")',
+	"screenshot.region": 'Run("ms-screenclip:")',
+}
+SETTINGS = {
+	"appearance.color_scheme",
+	"display.resolution",
+	"input.key_repeat_delay_ms",
+	"input.key_repeat_rate_hz",
+	"notifications.enabled",
+	"power.display_timeout_minutes",
+	"power.sleep_timeout_minutes",
+	"sound.output_volume_percent",
+	"sound.output_muted",
+}
+
+# Combinations Windows handles itself; a script cannot take them over.
+RESERVED = {
+	"SUPER+L": "Win+L is reserved by Windows (it already locks the session)",
+	"CTRL+ALT+DELETE": "Ctrl+Alt+Del is reserved by Windows",
 }
 
 _AHK_KEYS = {
@@ -37,15 +63,20 @@ _AHK_KEYS = {
 	"DOWN": "Down",
 	"LEFT": "Left",
 	"RIGHT": "Right",
+	"HOME": "Home",
+	"END": "End",
 	"PAGE_UP": "PgUp",
 	"PAGE_DOWN": "PgDn",
 	"INSERT": "Insert",
 	"DELETE": "Delete",
 	"BACKSPACE": "Backspace",
+	"TAB": "Tab",
 	"ENTER": "Enter",
 	"ESC": "Esc",
 	"SPACE": "Space",
 	"PRINT": "PrintScreen",
+	"PAUSE": "Pause",
+	"MENU": "AppsKey",
 	"CAPS_LOCK": "CapsLock",
 	"NUM_LOCK": "NumLock",
 	"SCROLL_LOCK": "ScrollLock",
@@ -60,16 +91,7 @@ _AHK_KEYS = {
 	"GRAVE": "`",
 	"BRACKET_LEFT": "[",
 	"BRACKET_RIGHT": "]",
-	"KP_0": "Numpad0",
-	"KP_1": "Numpad1",
-	"KP_2": "Numpad2",
-	"KP_3": "Numpad3",
-	"KP_4": "Numpad4",
-	"KP_5": "Numpad5",
-	"KP_6": "Numpad6",
-	"KP_7": "Numpad7",
-	"KP_8": "Numpad8",
-	"KP_9": "Numpad9",
+	**{f"KP_{n}": f"Numpad{n}" for n in range(10)},
 	"KP_ADD": "NumpadAdd",
 	"KP_SUBTRACT": "NumpadSub",
 	"KP_MULTIPLY": "NumpadMult",
@@ -82,21 +104,28 @@ _AHK_KEYS = {
 	"PLAY_PAUSE": "Media_Play_Pause",
 	"NEXT_TRACK": "Media_Next",
 	"PREV_TRACK": "Media_Prev",
-	"BRIGHTNESS_UP": "",
-	"BRIGHTNESS_DOWN": "",
 }
+_AHK_MODIFIERS = {"CTRL": "^", "ALT": "!", "SHIFT": "+", "SUPER": "#"}
+
+_HEADER = (
+	f"; {MARKER}. Do not edit.\n"
+	"#Requires AutoHotkey v2.0\n#SingleInstance Force\n\n"
+)
+_PERSONALIZE = (
+	r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+)
+_PUSH = r"HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications"
 
 
-def _ahk_hotkey(shortcut: Shortcut) -> str:
-	modifiers = {"CTRL": "^", "ALT": "!", "SHIFT": "+", "SUPER": "#"}
-	key = _AHK_KEYS.get(shortcut.key.key)
+def _hotkey(combo: KeyCombination) -> str:
+	if str(combo) in RESERVED:
+		raise ValueError(RESERVED[str(combo)])
+	key = _AHK_KEYS.get(combo.key) or (
+		combo.key if is_plain(combo.key) else None
+	)
 	if key is None:
-		key = shortcut.key.key
-	if not key:
-		raise ValueError(
-			f"key {shortcut.key.key!r} has no AutoHotkey equivalent"
-		)
-	return "".join(modifiers[m] for m in shortcut.key.modifiers) + key
+		raise ValueError(f"key {combo.key} has no AutoHotkey equivalent")
+	return "".join(_AHK_MODIFIERS[m] for m in combo.modifiers) + key
 
 
 def _ahk_string(value: str) -> str:
@@ -104,43 +133,39 @@ def _ahk_string(value: str) -> str:
 	return '"' + value.replace("`", "``").replace('"', '`"') + '"'
 
 
-def _windows_display_mode(value: dict) -> None:
-	"""Set a display mode using EnumDisplaySettings/ChangeDisplaySettingsEx."""
+def _win32():
 	if os.name != "nt":
-		raise RuntimeError("display.resolution is only available on Windows")
-	user32 = ctypes.WinDLL("user32", use_last_error=True)
-	# DEVMODEW is 220 bytes on Windows. The fields used here have stable offsets
-	# in the documented Win32 structure (dmFields=72, width=172, height=176,
-	# frequency=184). EnumDisplaySettings fills all other driver-specific data.
-	mode = ctypes.create_string_buffer(220)
-	device = value.get("device_name")
+		raise RuntimeError("this setting is only available on Windows")
+	return ctypes.WinDLL("user32", use_last_error=True)
+
+
+def _set_display_mode(mode: dict) -> None:
+	"""EnumDisplaySettings + ChangeDisplaySettingsEx (persisted)."""
+	user32 = _win32()
+	device = mode.get("device_name")
 	device_arg = ctypes.c_wchar_p(device) if device else None
+	# DEVMODEW is 220 bytes; offsets from the Win32 header: dmSize=68,
+	# dmFields=72, dmPelsWidth=172, dmPelsHeight=176, dmDisplayFrequency=184.
+	devmode = ctypes.create_string_buffer(220)
+	struct.pack_into("<H", devmode, 68, 220)
 	user32.EnumDisplaySettingsW.argtypes = [
 		ctypes.c_wchar_p,
 		ctypes.c_uint32,
 		ctypes.c_void_p,
 	]
-	user32.EnumDisplaySettingsW.restype = ctypes.c_int
 	if not user32.EnumDisplaySettingsW(
-		device_arg, 0xFFFFFFFF, ctypes.byref(mode)
+		device_arg,
+		0xFFFFFFFF,
+		ctypes.byref(devmode),  # ENUM_CURRENT_SETTINGS
 	):
 		raise ctypes.WinError(ctypes.get_last_error())
-
-	def put_u32(offset: int, number: int) -> None:
-		ctypes.cast(
-			ctypes.byref(mode, offset), ctypes.POINTER(ctypes.c_uint32)
-		)[0] = number
-
 	fields = 0x00080000 | 0x00100000  # DM_PELSWIDTH | DM_PELSHEIGHT
-	put_u32(
-		72,
-		fields
-		| (0x00400000 if value.get("refresh_rate_hz") is not None else 0),
-	)
-	put_u32(172, value["width"])
-	put_u32(176, value["height"])
-	if value.get("refresh_rate_hz") is not None:
-		put_u32(184, round(value["refresh_rate_hz"]))
+	rate = mode.get("refresh_rate_hz")
+	if rate is not None:
+		fields |= 0x00400000  # DM_DISPLAYFREQUENCY
+		struct.pack_into("<I", devmode, 184, round(rate))
+	struct.pack_into("<I", devmode, 72, fields)
+	struct.pack_into("<II", devmode, 172, mode["width"], mode["height"])
 	user32.ChangeDisplaySettingsExW.argtypes = [
 		ctypes.c_wchar_p,
 		ctypes.c_void_p,
@@ -148,26 +173,48 @@ def _windows_display_mode(value: dict) -> None:
 		ctypes.c_uint32,
 		ctypes.c_void_p,
 	]
-	user32.ChangeDisplaySettingsExW.restype = ctypes.c_long
 	result = user32.ChangeDisplaySettingsExW(
-		device_arg, ctypes.byref(mode), None, 0x00000001, None
+		device_arg,
+		ctypes.byref(devmode),
+		None,
+		0x1,
+		None,  # CDS_UPDATEREGISTRY
 	)
 	if result != 0:
-		names = {
-			-1: "DISP_CHANGE_FAILED",
-			-2: "DISP_CHANGE_BADMODE",
-			-3: "DISP_CHANGE_NOTUPDATED",
-			-4: "DISP_CHANGE_BADFLAGS",
-			-5: "DISP_CHANGE_BADPARAM",
-			-6: "DISP_CHANGE_BADDUALVIEW",
-		}
-		raise RuntimeError(
-			f"Windows rejected display mode ({names.get(result, result)})"
+		raise RuntimeError(f"Windows rejected the display mode ({result})")
+
+
+def _set_key_repeat(parameter: int, value: int) -> None:
+	# 0x3 = SPIF_UPDATEINIFILE | SPIF_SENDCHANGE: persist and broadcast.
+	if not _win32().SystemParametersInfoW(parameter, value, None, 0x3):
+		raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _set_power(setting: str, minutes: int) -> None:
+	for supply in ("ac", "dc"):
+		subprocess.run(
+			["powercfg", "/change", f"{setting}-{supply}", str(minutes)],
+			check=True,
+			capture_output=True,
+			text=True,
 		)
+
+
+def _set_sound(volume: int | None, muted: bool | None) -> None:
+	try:  # optional dependency, wraps the Core Audio endpoint API
+		from pycaw.pycaw import AudioUtilities
+	except ImportError as exc:
+		raise RuntimeError("sound settings need: pip install pycaw") from exc
+	endpoint = AudioUtilities.GetSpeakers().EndpointVolume
+	if volume is not None:
+		endpoint.SetMasterVolumeLevelScalar(volume / 100.0, None)
+	if muted is not None:
+		endpoint.SetMute(int(muted), None)
 
 
 class WindowsBackend:
 	name = "windows"
+	capabilities = frozenset({*AHK_ACTIONS, "application.launch", *SETTINGS})
 
 	def __init__(self) -> None:
 		if os.name != "nt":
@@ -175,261 +222,165 @@ class WindowsBackend:
 		local = Path(
 			os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")
 		)
-		self._root = local / "DesktopConfig"
-		self._script = self._root / "shortcuts.ahk"
-		startup = (
+		self._script = local / "DesktopConfig" / "shortcuts.ahk"
+		self._startup = (
 			Path(os.environ.get("APPDATA", Path.home()))
-			/ "Microsoft"
-			/ "Windows"
-			/ "Start Menu"
-			/ "Programs"
-			/ "Startup"
+			/ "Microsoft/Windows/Start Menu/Programs/Startup"
+			/ "DesktopConfig.cmd"
 		)
-		self._startup = startup / "DesktopConfig.cmd"
+		program_files = Path(
+			os.environ.get("ProgramFiles", r"C:\Program Files")
+		)
 		candidates = [
 			os.environ.get("AUTOHOTKEY_EXE"),
-			shutil.which("AutoHotkey.exe"),
 			shutil.which("AutoHotkey64.exe"),
-			shutil.which("AutoHotkey"),
-			str(
-				Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
-				/ "AutoHotkey"
-				/ "v2"
-				/ "AutoHotkey.exe"
-			),
-			str(
-				Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
-				/ "AutoHotkey"
-				/ "AutoHotkey.exe"
-			),
+			shutil.which("AutoHotkey.exe"),
+			str(program_files / "AutoHotkey" / "v2" / "AutoHotkey.exe"),
 		]
 		self._ahk = next(
-			(
-				candidate
-				for candidate in candidates
-				if candidate and Path(candidate).is_file()
-			),
-			None,
+			(c for c in candidates if c and Path(c).is_file()), None
 		)
-		self._script_content: str | None = None
+		self._script_changed = False
+		self._theme_changed = False
 
-	def supported_actions(self) -> set[str]:
-		return {*AHK_ACTIONS, "application.launch", "command.execute"}
+	# -- planning ---------------------------------------------------------
 
-	def supported_settings(self) -> set[str]:
-		return {
-			"display.resolution",
-			"appearance.color_scheme",
-			"input.key_repeat_delay_ms",
-			"input.key_repeat_rate_hz",
-			"notifications.enabled",
-			"power.display_timeout_minutes",
-			"power.sleep_timeout_minutes",
-			"sound.output_volume_percent",
-			"sound.output_muted",
-		}
+	def plan(
+		self, shortcuts: Sequence[Binding], settings: Mapping[str, Any]
+	) -> Plan:
+		plan = Plan()
+		script = ""
+		for binding in shortcuts:
+			try:
+				hotkey = _hotkey(binding.key)
+			except ValueError as exc:
+				plan.skip(binding.id, str(exc))
+				continue
+			if not self._ahk:
+				plan.skip(binding.id, "AutoHotkey v2 is not installed")
+				continue
+			body = AHK_ACTIONS.get(binding.action) or (
+				f"Run({_ahk_string(subprocess.list2cmdline(binding.argv))})"
+			)
+			script += f"{hotkey}:: {{\n    {body}\n}}\n\n"
+		# An existing script is rewritten (possibly empty) so that shortcuts
+		# removed from the configuration stop working.
+		if self._ahk and (script or read_file(self._script) is not None):
+			plan.slots[f"file:{self._script}"] = _HEADER + script
+			command = subprocess.list2cmdline([self._ahk, str(self._script)])
+			plan.slots[f"file:{self._startup}"] = (
+				f'@echo off\r\nREM {MARKER}\r\nstart "" {command}\r\n'
+			)
+		self._plan_settings(plan, settings)
+		return plan
 
-	def check_conflicts(
-		self, config: DesktopConfiguration
-	) -> dict[str, list[str]]:
-		# Windows does not expose a supported API for enumerating all registered
-		# global hotkeys. Duplicate configured keys are already rejected by loader.py.
-		return {}
-
-	def cleanup(self, config: DesktopConfiguration) -> None:
-		# Rebuild the complete generated script on every apply, so removed
-		# shortcuts do not remain registered in the previous script instance.
-		supported = self.supported_actions()
-		has_supported_shortcut = any(
-			s.enabled
-			and (
+	@staticmethod
+	def _plan_settings(plan: Plan, settings: Mapping[str, Any]) -> None:
+		for key, value in settings.items():
+			if key == "appearance.color_scheme":
+				light = 1 if value == "light" else 0
+				for name in ("AppsUseLightTheme", "SystemUsesLightTheme"):
+					plan.slots[f"reg:{_PERSONALIZE}\\{name}"] = light
+			elif key == "notifications.enabled":
+				plan.slots[f"reg:{_PUSH}\\ToastEnabled"] = int(value)
+			elif key == "display.resolution":
+				plan.steps.append(
+					(
+						f"set display mode {value['width']}x{value['height']}",
+						lambda value=value: _set_display_mode(value),
+					)
+				)
+			elif key == "input.key_repeat_delay_ms":
+				# 0..3 = 250..1000 ms in 250 ms steps
+				step = max(0, min(3, round((value - 250) / 250)))
+				plan.steps.append(
+					(
+						f"set key repeat delay (step {step})",
+						lambda step=step: _set_key_repeat(0x0017, step),
+					)
+				)
+			elif key == "input.key_repeat_rate_hz":
+				# 0..31 = ~2.5..30 repeats per second
+				step = max(0, min(31, round((value - 2) / 28 * 31)))
+				plan.steps.append(
+					(
+						f"set key repeat rate (step {step})",
+						lambda step=step: _set_key_repeat(0x000B, step),
+					)
+				)
+			elif key in (
+				"power.display_timeout_minutes",
+				"power.sleep_timeout_minutes",
+			):
+				setting = (
+					"monitor-timeout"
+					if key.startswith("power.display")
+					else "standby-timeout"
+				)
+				plan.steps.append(
+					(
+						f"set {setting} to {value} min",
+						lambda s=setting, v=value: _set_power(s, v),
+					)
+				)
+		volume = settings.get("sound.output_volume_percent")
+		muted = settings.get("sound.output_muted")
+		if volume is not None or muted is not None:
+			plan.steps.append(
 				(
-					config.actions[s.action].name
-					if config.actions[s.action].type == "semantic"
-					else "command.execute"
-					if config.actions[s.action].type == "command"
-					else f"extension:{config.actions[s.action].name}"
+					"set output volume/mute",
+					lambda: _set_sound(volume, muted),
 				)
-				in supported
 			)
-			for s in config.shortcuts
-		)
-		if self._script.exists() or has_supported_shortcut:
-			self._script_content = "; Generated by desktop-config. Do not edit.\n#Requires AutoHotkey v2.0\n#SingleInstance Force\n\n"
 
-	def apply_shortcut(
-		self, shortcut: Shortcut, action: ResolvedAction
-	) -> None:
-		if not self._ahk:
-			raise RuntimeError(
-				"AutoHotkey v2 is required for global shortcuts (install AutoHotkey v2 and retry)"
-			)
-		hotkey = _ahk_hotkey(shortcut)
-		if (
-			action.action.type == "semantic"
-			and action.action.name in AHK_ACTIONS
-		):
-			body = AHK_ACTIONS[action.action.name]
-		else:
-			if action.action.type == "command":
-				argv = (
-					*action.launch_command(self.name),
-					*action.action.arguments,
-				)
-			elif action.action.name == "application.launch":
-				argv = (
-					*action.launch_command(self.name),
-					*action.action.arguments,
-				)
+	# -- storage ----------------------------------------------------------
+
+	def read(self, slot: str) -> Any:
+		if slot.startswith("file:"):
+			return read_file(slot[5:])
+		import winreg
+
+		path, _, name = slot[4:].removeprefix("HKCU\\").rpartition("\\")
+		try:
+			with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+				return winreg.QueryValueEx(key, name)[0]
+		except FileNotFoundError:
+			return None
+
+	def write(self, slot: str, value: Any) -> None:
+		if slot.startswith("file:"):
+			write_file(slot[5:], value)
+			self._script_changed |= slot.endswith(".ahk")
+			return
+		import winreg
+
+		path, _, name = slot[4:].removeprefix("HKCU\\").rpartition("\\")
+		with winreg.CreateKeyEx(
+			winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE
+		) as key:
+			if value is None:
+				winreg.DeleteValue(key, name)
 			else:
-				raise LookupError(
-					f"unsupported Windows action {action.action.name!r}"
-				)
-			body = f"Run({_ahk_string(subprocess.list2cmdline(argv))})"
-		if self._script_content is None:
-			self._script_content = "; Generated by desktop-config. Do not edit.\n#Requires AutoHotkey v2.0\n#SingleInstance Force\n\n"
-		self._script_content += f"{hotkey}:: {{\n    {body}\n}}\n\n"
+				winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
+		self._theme_changed |= "Personalize" in slot
 
-	def apply_setting(self, setting: Setting) -> None:
-		if setting.key == "display.resolution":
-			_windows_display_mode(setting.value)
-		elif setting.key == "appearance.color_scheme":
-			import winreg
-
-			light = 1 if setting.value == "light" else 0
-			key_path = (
-				r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-			)
-			with winreg.CreateKeyEx(
-				winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE
-			) as key:
-				winreg.SetValueEx(
-					key, "AppsUseLightTheme", 0, winreg.REG_DWORD, light
-				)
-				winreg.SetValueEx(
-					key, "SystemUsesLightTheme", 0, winreg.REG_DWORD, light
-				)
-			# Ask Windows to refresh user settings.
-			user32 = ctypes.WinDLL("user32", use_last_error=True)
+	def commit(self) -> list[str]:
+		if self._theme_changed:
 			result = ctypes.c_ulong()
-			user32.SendMessageTimeoutW(
+			# WM_SETTINGCHANGE to all windows so apps pick up the theme.
+			_win32().SendMessageTimeoutW(
 				0xFFFF,
 				0x001A,
 				0,
 				"ImmersiveColorSet",
-				0x0002,
+				0x2,
 				5000,
 				ctypes.byref(result),
 			)
-		elif setting.key == "notifications.enabled":
-			import winreg
-
-			path = (
-				r"Software\Microsoft\Windows\CurrentVersion\PushNotifications"
-			)
-			with winreg.CreateKeyEx(
-				winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE
-			) as key:
-				winreg.SetValueEx(
-					key,
-					"ToastEnabled",
-					0,
-					winreg.REG_DWORD,
-					int(setting.value),
-				)
-		elif setting.key in {
-			"power.display_timeout_minutes",
-			"power.sleep_timeout_minutes",
-		}:
-			# Configure both AC and DC plans; zero means never. powercfg is built into Windows.
-			setting_name = (
-				"monitor-timeout"
-				if setting.key.endswith("display_timeout_minutes")
-				else "standby-timeout"
-			)
-			seconds = str(setting.value)
-			minutes = str(int(seconds))
-			subprocess.run(
-				["powercfg", "/change", f"{setting_name}-ac", minutes],
-				check=True,
-				capture_output=True,
-				text=True,
-			)
-			subprocess.run(
-				["powercfg", "/change", f"{setting_name}-dc", minutes],
-				check=True,
-				capture_output=True,
-				text=True,
-			)
-		elif setting.key in {
-			"sound.output_volume_percent",
-			"sound.output_muted",
-		}:
-			# Optional pycaw dependency wraps the documented Windows Core Audio endpoint API.
-			try:
-				from pycaw.pycaw import AudioUtilities
-			except ImportError as exc:
-				raise RuntimeError(
-					"sound settings require the optional 'pycaw' package (pip install pycaw)"
-				) from exc
-			speakers = AudioUtilities.GetSpeakers()
-			endpoint = speakers.EndpointVolume
-			if setting.key == "sound.output_volume_percent":
-				endpoint.SetMasterVolumeLevelScalar(
-					setting.value / 100.0, None
-				)
-			else:
-				endpoint.SetMute(int(setting.value), None)
-		elif setting.key in {
-			"input.key_repeat_delay_ms",
-			"input.key_repeat_rate_hz",
-		}:
-			user32 = ctypes.WinDLL("user32", use_last_error=True)
-			if setting.key == "input.key_repeat_delay_ms":
-				# SPI_SETKEYBOARDDELAY accepts 0..3, representing 250..1000 ms.
-				value = max(0, min(3, round((setting.value - 250) / 250)))
-				action = 0x0017
-			else:
-				# SPI_SETKEYBOARDSPEED accepts 0..31 (~2..30 repeats/second).
-				value = max(0, min(31, round((setting.value - 2) / 28 * 31)))
-				action = 0x000B
-			if not user32.SystemParametersInfoW(action, value, None, 0x0002):
-				raise ctypes.WinError(ctypes.get_last_error())
-		else:
-			raise LookupError(f"unsupported Windows setting {setting.key!r}")
-
-	def finalize(self) -> None:
-		if self._script_content is None:
-			return
-		if not self._ahk:
-			raise RuntimeError(
-				"AutoHotkey v2 is required for Windows shortcuts; install it and add AutoHotkey.exe to PATH"
-			)
-		self._root.mkdir(parents=True, exist_ok=True)
-		# Refuse to overwrite a same-named file unless it is ours.
-		marker = "; Generated by desktop-config. Do not edit."
-		if self._script.exists() and not self._script.read_text(
-			encoding="utf-8", errors="replace"
-		).startswith(marker):
-			raise RuntimeError(
-				f"refusing to overwrite unrelated file: {self._script}"
-			)
-		self._script.write_text(self._script_content, encoding="utf-8")
-		self._startup.parent.mkdir(parents=True, exist_ok=True)
-		command = subprocess.list2cmdline([self._ahk, str(self._script)])
-		launcher = f'@echo off\r\nstart "" {command}\r\n'
-		if (
-			self._startup.exists()
-			and "desktop-config"
-			not in self._startup.read_text(
-				encoding="utf-8", errors="replace"
-			).lower()
-		):
-			raise RuntimeError(
-				f"refusing to overwrite unrelated startup entry: {self._startup}"
-			)
-		self._startup.write_text(launcher, encoding="utf-8")
-		subprocess.Popen([self._ahk, str(self._script)], close_fds=True)
+		if self._script_changed and self._ahk:
+			# #SingleInstance Force makes the new instance replace the old.
+			subprocess.Popen([self._ahk, str(self._script)], close_fds=True)
+		return []
 
 
 BACKENDS["windows"] = WindowsBackend

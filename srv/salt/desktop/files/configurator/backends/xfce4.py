@@ -1,18 +1,23 @@
-"""XFCE backend for global shortcuts (xfwm4 actions and custom commands)."""
+"""XFCE backend. Every slot is an xfconf property: `xfconf:<channel>:<prop>`.
 
-import json
-import logging
-import os
+Shortcuts live in the xfce4-keyboard-shortcuts channel under
+`/<provider>/custom/<key>`, where provider is `xfwm4` (window-manager
+actions) or `commands` (run a command). The `custom` layer shadows the
+system `default` layer, so rebinding a default key needs no extra work. The
+same key bound under the *other* provider (or spelled differently) would
+fire as well, so those entries are overridden with an empty value.
+"""
+
+import re
 import shlex
-import shutil
-import subprocess
-from pathlib import Path
+from collections.abc import Mapping, Sequence
+from typing import Any
 
-from ..backend import BACKENDS, ResolvedAction
-from ..keys import KeyCombination
-from ..model import DesktopConfiguration, Setting, Shortcut
+from ..backend import BACKENDS, Binding, Plan
+from ..keys import KeyCombination, is_plain
+from ._common import plan_pactl, run
 
-log = logging.getLogger(__name__)
+CHANNEL = "xfce4-keyboard-shortcuts"
 
 WM_ACTIONS = {
 	"window.maximize": "maximize_window_key",
@@ -22,14 +27,26 @@ WM_ACTIONS = {
 	"window.tile_right": "tile_right_key",
 	"window.tile_top": "tile_up_key",
 	"window.tile_bottom": "tile_down_key",
+	"window.move_next_workspace": "move_window_next_workspace_key",
+	"window.move_previous_workspace": "move_window_prev_workspace_key",
 	"desktop.show": "show_desktop_key",
 	"workspace.next": "next_workspace_key",
 	"workspace.previous": "prev_workspace_key",
 }
 COMMAND_ACTIONS = {
 	"system.lock": ("xflock4",),
-	"screenshot.capture": ("xfce4-screenshooter", "-r"),
+	"screenshot.region": ("xfce4-screenshooter", "-r"),
 }
+SETTINGS = {
+	"display.resolution",
+	"input.key_repeat_delay_ms",
+	"input.key_repeat_rate_hz",
+	"sound.output_volume_percent",
+	"sound.output_muted",
+	"notifications.do_not_disturb",
+	"power.display_timeout_minutes",
+}
+
 _MODIFIERS = {
 	"CTRL": "Primary",
 	"ALT": "Alt",
@@ -37,14 +54,24 @@ _MODIFIERS = {
 	"SUPER": "Super",
 }
 _KEYS = {
+	"UP": "Up",
+	"DOWN": "Down",
+	"LEFT": "Left",
+	"RIGHT": "Right",
+	"HOME": "Home",
+	"END": "End",
 	"PAGE_UP": "Page_Up",
 	"PAGE_DOWN": "Page_Down",
 	"INSERT": "Insert",
 	"DELETE": "Delete",
 	"BACKSPACE": "BackSpace",
+	"TAB": "Tab",
 	"ENTER": "Return",
 	"ESC": "Escape",
 	"SPACE": "space",
+	"PRINT": "Print",
+	"PAUSE": "Pause",
+	"MENU": "Menu",
 	"CAPS_LOCK": "Caps_Lock",
 	"NUM_LOCK": "Num_Lock",
 	"SCROLL_LOCK": "Scroll_Lock",
@@ -65,6 +92,7 @@ _KEYS = {
 	"KP_DIVIDE": "KP_Divide",
 	"KP_ENTER": "KP_Enter",
 	"KP_DECIMAL": "KP_Decimal",
+	**{f"KP_{n}": f"KP_{n}" for n in range(10)},
 	"VOLUME_UP": "XF86AudioRaiseVolume",
 	"VOLUME_DOWN": "XF86AudioLowerVolume",
 	"MUTE": "XF86AudioMute",
@@ -74,398 +102,151 @@ _KEYS = {
 	"BRIGHTNESS_UP": "XF86MonBrightnessUp",
 	"BRIGHTNESS_DOWN": "XF86MonBrightnessDown",
 }
+_ALIASES = {
+	"control": "primary",
+	"ctrl": "primary",
+	"mod1": "alt",
+	"mod4": "super",
+}
 
 
 def to_xfce_key(combo: KeyCombination) -> str:
-	key = _KEYS.get(combo.key)
-	if key is None:
-		if combo.key.startswith("KP_") and combo.key[-1:].isdigit():
-			key = combo.key
-		elif len(combo.key) == 1 and combo.key.isalnum():
-			key = combo.key.lower()
-		elif combo.key.startswith("F") and combo.key[1:].isdigit():
-			key = combo.key
-		else:
-			key = {
-				"UP": "Up",
-				"DOWN": "Down",
-				"LEFT": "Left",
-				"RIGHT": "Right",
-				"HOME": "Home",
-				"END": "End",
-				"TAB": "Tab",
-				"PRINT": "Print",
-				"PAUSE": "Pause",
-				"MENU": "Menu",
-			}.get(combo.key)
-	if key is None:
-		raise ValueError(f"key {combo.key!r} has no XFCE equivalent")
+	if combo.key in _KEYS:
+		key = _KEYS[combo.key]
+	elif is_plain(combo.key):
+		key = combo.key.lower() if len(combo.key) == 1 else combo.key
+	else:
+		raise ValueError(f"key {combo.key} has no XFCE equivalent")
 	return "".join(f"<{_MODIFIERS[m]}>" for m in combo.modifiers) + key
 
 
-def _tool() -> str:
-	path = shutil.which("xfconf-query")
-	if not path:
-		raise RuntimeError("xfconf-query not found in PATH")
-	return path
+def _normalize(key: str) -> tuple[frozenset[str], str]:
+	"""Spelling-independent identity of an xfconf key string."""
+	modifiers = re.findall(r"<([^>]+)>", key)
+	return (
+		frozenset(_ALIASES.get(m.lower(), m.lower()) for m in modifiers),
+		re.sub(r"<[^>]+>", "", key).lower(),
+	)
 
 
-def _run_external(*args: str) -> None:
-	if not shutil.which(args[0]):
-		raise RuntimeError(f"{args[0]} not found in PATH")
-	result = subprocess.run(args, capture_output=True, text=True)
-	if result.returncode:
-		raise RuntimeError(
-			result.stderr.strip()
-			or result.stdout.strip()
-			or f"{args[0]} failed"
-		)
+def _slot(channel: str, prop: str) -> str:
+	return f"xfconf:{channel}:{prop}"
 
 
-def _run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
-	result = subprocess.run((_tool(), *args), capture_output=True, text=True)
-	if check and result.returncode:
-		raise RuntimeError(
-			result.stderr.strip()
-			or result.stdout.strip()
-			or "xfconf-query failed"
-		)
-	return result
+def _xfconf_type(value: str) -> str:
+	if value in ("true", "false"):
+		return "bool"
+	return "int" if re.fullmatch(r"-?\d+", value) else "string"
 
 
 class Xfce4Backend:
 	name = "xfce4"
-	CHANNEL = "xfce4-keyboard-shortcuts"
+	capabilities = frozenset(
+		{*WM_ACTIONS, *COMMAND_ACTIONS, "application.launch", *SETTINGS}
+	)
 
-	def __init__(self) -> None:
-		config_home = Path(
-			os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
-		)
-		self._state_file = (
-			config_home / "desktop-config" / "xfce4-shortcuts.json"
-		)
-		self._managed = (
-			json.loads(self._state_file.read_text(encoding="utf-8"))
-			if self._state_file.exists()
-			else {}
-		)
-
-	def supported_actions(self) -> set[str]:
-		return {
-			*WM_ACTIONS,
-			*COMMAND_ACTIONS,
-			"application.launch",
-			"command.execute",
-		}
-
-	def supported_settings(self) -> set[str]:
-		return {
-			"display.resolution",
-			"input.key_repeat_delay_ms",
-			"input.key_repeat_rate_hz",
-			"sound.output_volume_percent",
-			"sound.output_muted",
-			"notifications.enabled",
-			"notifications.do_not_disturb",
-			"power.display_timeout_minutes",
-		}
-
-	@classmethod
-	def _binding(
-		cls, shortcut: Shortcut, action: ResolvedAction
-	) -> tuple[str, str, str]:
-		key = to_xfce_key(shortcut.key)
-		if (
-			action.action.type == "semantic"
-			and action.action.name in WM_ACTIONS
-		):
-			return (
-				cls.CHANNEL,
-				f"/xfwm4/default/{key}",
-				WM_ACTIONS[action.action.name],
-			)
-		if (
-			action.action.type == "semantic"
-			and action.action.name in COMMAND_ACTIONS
-		):
-			command = COMMAND_ACTIONS[action.action.name]
-		elif (
-			action.action.type == "semantic"
-			and action.action.name == "application.launch"
-		):
-			command = (
-				*action.launch_command(cls.name),
-				*action.action.arguments,
-			)
-		elif action.action.type == "command":
-			command = (
-				*action.launch_command(cls.name),
-				*action.action.arguments,
-			)
-		else:
-			raise LookupError(
-				f"unsupported XFCE action {action.action.name!r}"
-			)
-		return cls.CHANNEL, f"/commands/custom/{key}", shlex.join(command)
-
-	def _read(self, channel: str, path: str) -> str | None:
-		result = _run("-c", channel, "-p", path, check=False)
-		return result.stdout.strip() if result.returncode == 0 else None
-
-	def _list(self) -> dict[str, str]:
-		result = _run("-c", self.CHANNEL, "-lv", check=False)
-		if result.returncode:
-			return {}
-		values = {}
-		for line in result.stdout.splitlines():
-			if ": " in line:
-				path, value = line.split(": ", 1)
-				values[path.strip()] = value.strip()
-			elif line.startswith("/"):
-				values[line.strip()] = ""
-		return values
-
-	def check_conflicts(
-		self, config: DesktopConfiguration
-	) -> dict[str, list[str]]:
-		desired = {}
-		for shortcut in config.shortcuts:
-			if not shortcut.enabled:
-				continue
-			action = config.actions[shortcut.action]
-			capability = (
-				action.name
-				if action.type == "semantic"
-				else (
-					"command.execute"
-					if action.type == "command"
-					else f"extension:{action.name}"
-				)
-			)
-			if capability not in self.supported_actions():
-				continue
-			resolved = ResolvedAction(
-				action,
-				config.applications.get(
-					action.application or action.parameters.get("application")
-				),
-			)
+	def plan(
+		self, shortcuts: Sequence[Binding], settings: Mapping[str, Any]
+	) -> Plan:
+		plan = Plan()
+		wanted: dict[
+			tuple, tuple[str, str]
+		] = {}  # identity -> (provider, key)
+		for binding in shortcuts:
 			try:
-				desired[shortcut.id] = self._binding(shortcut, resolved)
-			except LookupError:
+				key = to_xfce_key(binding.key)
+			except ValueError as exc:
+				plan.skip(binding.id, str(exc))
 				continue
+			if binding.action in WM_ACTIONS:
+				provider, value = "xfwm4", WM_ACTIONS[binding.action]
+			else:
+				command = COMMAND_ACTIONS.get(binding.action) or binding.argv
+				provider, value = "commands", shlex.join(command)
+			plan.slots[_slot(CHANNEL, f"/{provider}/custom/{key}")] = value
+			wanted[_normalize(key)] = (provider, key)
 
-		existing = self._list()
-		managed = {
-			(state["channel"], state["path"]): state["applied"]
-			for state in self._managed.values()
-		}
-		conflicts = {}
-		for shortcut_id, (channel, path, value) in desired.items():
-			key = path.rsplit("/", 1)[-1]
-			for other_path, other_value in existing.items():
-				if (
-					other_path.rsplit("/", 1)[-1] != key
-					or (channel, other_path) in managed
-				):
-					continue
-				if other_path == path and other_value == value:
-					continue
-				conflicts.setdefault(shortcut_id, []).append(
-					f"{other_path} ({other_value or 'empty'})"
-				)
-		return conflicts
+		# Other entries on the same key would fire too: override them.
+		for path in self._holders():
+			parts = path.split("/", 3)
+			if len(parts) != 4:
+				continue
+			_, provider, _, key = parts
+			ours = wanted.get(_normalize(key))
+			if ours and ours != (provider, key):
+				slot = _slot(CHANNEL, f"/{provider}/custom/{key}")
+				plan.slots.setdefault(slot, "")
 
-	def cleanup(self, config: DesktopConfiguration) -> None:
-		desired = set()
-		for shortcut in config.shortcuts:
-			if not shortcut.enabled:
-				continue
-			action = config.actions[shortcut.action]
-			resolved = ResolvedAction(
-				action,
-				config.applications.get(
-					action.application or action.parameters.get("application")
-				),
-			)
-			try:
-				channel, path, _ = self._binding(shortcut, resolved)
-				desired.add((channel, path))
-			except (LookupError, ValueError):
-				continue
+		self._plan_settings(plan, settings)
+		return plan
 
-		for shortcut_id, state in list(self._managed.items()):
-			target = (state["channel"], state["path"])
-			if target in desired:
-				continue
-			if self._read(*target) == state["applied"]:
-				if state["original"] is None:
-					_run("-c", target[0], "-p", target[1], "-r")
-				else:
-					_run(
-						"-c",
-						target[0],
-						"-p",
-						target[1],
-						"--create",
-						"-t",
-						"string",
-						"-s",
-						state["original"],
+	@staticmethod
+	def _plan_settings(plan: Plan, settings: Mapping[str, Any]) -> None:
+		def put(channel: str, prop: str, value: Any) -> None:
+			if isinstance(value, bool):
+				value = "true" if value else "false"
+			plan.slots[_slot(channel, prop)] = str(value)
+
+		for key, value in settings.items():
+			if key == "notifications.do_not_disturb":
+				put("xfce4-notifyd", "/do-not-disturb", value)
+			elif key == "power.display_timeout_minutes":
+				for supply in ("ac", "battery"):
+					put(
+						"xfce4-power-manager",
+						f"/xfce4-power-manager/blank-on-{supply}",
+						value,
 					)
-			else:
-				log.warning(
-					"XFCE: leaving modified shortcut %s untouched during cleanup",
-					target[1],
+			elif key == "input.key_repeat_delay_ms":
+				put("keyboards", "/Default/KeyRepeat/Delay", value)
+			elif key == "input.key_repeat_rate_hz":
+				put("keyboards", "/Default/KeyRepeat/Rate", value)
+			elif key == "display.resolution":
+				output = value.get("device_name")
+				if not output:
+					plan.skip(key, "XFCE needs device_name (e.g. HDMI-1)")
+					continue
+				spec = f"{value['width']}x{value['height']}"
+				argv = ["xrandr", "--output", output, "--mode", spec]
+				if value.get("refresh_rate_hz") is not None:
+					argv += ["--rate", f"{value['refresh_rate_hz']:g}"]
+				plan.steps.append(
+					(f"set {output} to {spec}", lambda argv=argv: run(*argv))
 				)
-			del self._managed[shortcut_id]
+		plan_pactl(plan, settings)
 
-	def apply_shortcut(
-		self, shortcut: Shortcut, action: ResolvedAction
-	) -> None:
-		channel, path, value = self._binding(shortcut, action)
-		state = self._managed.get(shortcut.id)
-		original = (
-			state["original"]
-			if state and (state["channel"], state["path"]) == (channel, path)
-			else self._read(channel, path)
-		)
-		_run(
-			"-c", channel, "-p", path, "--create", "-t", "string", "-s", value
-		)
-		self._managed[shortcut.id] = {
-			"channel": channel,
-			"path": path,
-			"original": original,
-			"applied": value,
-		}
+	# -- storage ----------------------------------------------------------
 
-	def apply_setting(self, setting: Setting) -> None:
-		if setting.key in {
-			"sound.output_volume_percent",
-			"sound.output_muted",
-		}:
-			if setting.key == "sound.output_volume_percent":
-				_run_external(
-					"pactl",
-					"set-sink-volume",
-					"@DEFAULT_SINK@",
-					f"{setting.value}%",
-				)
-			else:
-				_run_external(
-					"pactl",
-					"set-sink-mute",
-					"@DEFAULT_SINK@",
-					"1" if setting.value else "0",
-				)
-		elif setting.key in {
-			"notifications.enabled",
-			"notifications.do_not_disturb",
-		}:
-			prop = (
-				"/do-not-disturb"
-				if setting.key.endswith("do_not_disturb")
-				else "/show-notifications"
-			)
-			_run_external(
-				"xfconf-query",
-				"-c",
-				"xfce4-notifyd",
-				"-p",
-				prop,
-				"--create",
-				"-t",
-				"bool",
-				"-s",
-				"true" if setting.value else "false",
-			)
-		elif setting.key == "power.display_timeout_minutes":
-			if os.environ.get("XDG_SESSION_TYPE", "x11").lower() == "wayland":
-				raise RuntimeError(
-					"XFCE power settings currently require xfconf and an X11 session"
-				)
-			_run_external(
-				"xfconf-query",
-				"-c",
-				"xfce4-power-manager",
-				"-p",
-				"/xfce4-power-manager/blank-on-ac",
-				"--create",
-				"-t",
-				"int",
-				"-s",
-				str(setting.value),
-			)
-		elif os.environ.get("XDG_SESSION_TYPE", "x11").lower() == "wayland":
-			raise RuntimeError(
-				"XFCE display and repeat settings currently require an X11 session"
-			)
-		elif setting.key == "display.resolution":
-			value = setting.value
-			output = value.get("device_name")
-			if not output:
-				raise ValueError(
-					"display.resolution requires device_name on XFCE/X11 (e.g. HDMI-1)"
-				)
-			argv = [
-				"xrandr",
-				"--output",
-				output,
-				"--mode",
-				f"{value['width']}x{value['height']}",
-			]
-			if value.get("refresh_rate_hz") is not None:
-				argv += ["--rate", str(value["refresh_rate_hz"])]
-			_run_external(*argv)
-		elif setting.key in {
-			"input.key_repeat_delay_ms",
-			"input.key_repeat_rate_hz",
-		}:
-			delay = (
-				setting.value
-				if setting.key == "input.key_repeat_delay_ms"
-				else None
-			)
-			rate = (
-				setting.value
-				if setting.key == "input.key_repeat_rate_hz"
-				else None
-			)
-			# Preserve the unspecified half of the current X11 repeat configuration.
-			current = subprocess.run(
-				["xset", "q"], capture_output=True, text=True, check=True
-			).stdout
-			import re
+	@staticmethod
+	def _holders() -> list[str]:
+		"""Every property path currently in the shortcuts channel."""
+		try:
+			listing = run("xfconf-query", "-c", CHANNEL, "-lv")
+		except RuntimeError:
+			return []
+		return [
+			parts[0]
+			for line in listing.splitlines()
+			if (parts := line.split(None, 1)) and parts[0].startswith("/")
+		]
 
-			match = re.search(
-				r"auto repeat delay: (\d+)    repeat rate: (\d+)", current
-			)
-			old_delay, old_rate = (
-				(int(match.group(1)), int(match.group(2)))
-				if match
-				else (500, 30)
-			)
-			subprocess.run(
-				[
-					"xset",
-					"r",
-					"rate",
-					str(delay or old_delay),
-					str(rate or old_rate),
-				],
-				check=True,
-			)
+	def read(self, slot: str) -> str | None:
+		_, channel, prop = slot.split(":", 2)
+		try:
+			return run("xfconf-query", "-c", channel, "-p", prop).strip()
+		except RuntimeError:
+			return None  # property does not exist
+
+	def write(self, slot: str, value: str | None) -> None:
+		_, channel, prop = slot.split(":", 2)
+		base = ["xfconf-query", "-c", channel, "-p", prop]
+		if value is None:
+			run(*base, "-r")
 		else:
-			raise LookupError(f"unsupported XFCE setting {setting.key!r}")
+			run(*base, "--create", "-t", _xfconf_type(value), "-s", value)
 
-	def finalize(self) -> None:
-		self._state_file.parent.mkdir(parents=True, exist_ok=True)
-		temporary = self._state_file.with_suffix(".tmp")
-		temporary.write_text(
-			json.dumps(self._managed, indent=2) + "\n", encoding="utf-8"
-		)
-		temporary.replace(self._state_file)
+	def commit(self) -> list[str]:
+		return []  # xfsettingsd and xfwm4 watch xfconf; nothing to reload
 
 
 BACKENDS["xfce4"] = Xfce4Backend

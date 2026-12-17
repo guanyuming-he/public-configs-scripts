@@ -1,13 +1,81 @@
-| Key | Value | Windows | KDE | XFCE |
-|---|---|---:|---:|---:|
-| `appearance.color_scheme` | `"light"` or `"dark"` | Yes | — | — |
-| `display.resolution` | object with `width`, `height`, optional `refresh_rate_hz`, optional `device_name` | Yes | X11 | X11 |
-| `input.key_repeat_delay_ms` | integer milliseconds, 0–1000 | Yes (native steps) | X11 | X11 |
-| `input.key_repeat_rate_hz` | integer, 1–50 | Yes (native range) | X11 | X11 |
-| `sound.output_volume_percent` | integer, 0–100 | Yes* | Yes (PulseAudio/PipeWire `pactl`) | Yes (`pactl`) |
-| `sound.output_muted` | boolean | Yes* | Yes (`pactl`) | Yes (`pactl`) |
-| `notifications.enabled` | boolean | Yes (user toast notifications) | — | Yes (XFCE NotifyD) |
-| `notifications.do_not_disturb` | boolean | — | — | Yes (XFCE NotifyD) |
-| `power.display_timeout_minutes` | integer minutes; 0 means never | Yes (AC and battery) | — | Yes (AC blanking) |
-| `power.sleep_timeout_minutes` | integer minutes; 0 means never | Yes (AC and battery) | — | — |
+# configurator
 
+Describe your desktop once, apply it on KDE, XFCE or Windows.
+Anything a desktop cannot do is skipped with a warning.
+
+```
+python -m configurator validate configurator/examples/common.json
+python -m configurator apply configurator/examples/common.json --backend kde --dry-run
+python -m configurator apply configurator/examples/common.json --backend kde
+```
+
+(run from the directory that contains the `configurator` package)
+
+## Files
+
+| File | Role |
+|---|---|
+| `common.json` | The unified configuration: applications, shortcuts, settings. |
+| `<backend>.json` | Optional overlay, merged automatically when it sits next to the unified file (or pass `--overlay`). Same format; only platform-specific tricks belong here. |
+
+Merge rules: overlay entries override unified ones by *shortcut key*,
+*setting key* and *application id* (`launch` maps merge per backend).
+`"action": null` / `"settings": {"x": null}` removes an entry.
+
+## Format (schema_version 2)
+
+```json
+{
+  "schema_version": 2,
+  "applications": {"terminal": {"launch": {"kde": ["konsole"], "windows": ["wt.exe"]}}},
+  "shortcuts": [
+    {"key": "SUPER+1", "action": "application.launch", "parameters": {"application": "terminal"}},
+    {"key": "SUPER+UP", "action": "window.tile_top"}
+  ],
+  "settings": {"input.key_repeat_rate_hz": 30}
+}
+```
+
+A shortcut is identified by its key combination (`CTRL ALT SHIFT SUPER` +
+one key, see `keys.py`). Actions and settings are listed in `registry.py`.
+
+## Behaviour
+
+* Unsupported action / setting / key, or an application without a launch
+  command for the backend: skipped, with a warning.
+* The configuration wins. A key held by something else is taken over; what
+  was there is recorded in a ledger (`<state dir>/desktop-config/<backend>.ledger.json`).
+* An item removed from the configuration is restored from the ledger, unless
+  it was changed by someone else since (then it is left alone).
+* `--dry-run` reads the system and prints every change, including displaced
+  foreign bindings, without writing anything.
+
+## Backends
+
+A backend only translates (`plan`) and touches storage (`read`/`write`/
+`commit`); see `backend.py`. State it can read and restore is a *slot*
+(rc entry, xfconf property, registry value, generated file). Things that can
+only be applied (volume, display mode, power plan) are one-shot *steps*.
+
+| Item | KDE | XFCE | Windows |
+|---|---|---|---|
+| window.maximize / minimize / close | yes | yes | yes |
+| window.tile_* | yes | yes | yes (Win+arrow) |
+| window.move_*_screen | yes | - | yes |
+| window.move_*_workspace | yes | yes | - |
+| workspace.next / previous | yes | yes | yes |
+| desktop.show | yes | yes | yes |
+| overview.toggle | yes | - | yes |
+| system.lock, screenshot.region | yes | yes | yes (Win+L is reserved) |
+| application.launch | yes | yes | yes |
+| appearance.color_scheme | - | - | yes |
+| display.resolution | yes (`device_name`) | yes (`device_name`, X11) | yes |
+| input.key_repeat_* | yes | yes | yes (native steps) |
+| sound.output_* | yes (`pactl`) | yes (`pactl`) | yes (`pycaw`) |
+| notifications.enabled | - | - | yes |
+| notifications.do_not_disturb | - | yes | - |
+| power.display_timeout_minutes | - | yes (AC + battery) | yes (AC + battery) |
+| power.sleep_timeout_minutes | - | - | yes |
+
+Multi-monitor: `display.resolution` holds one output (`device_name`).
+Put it in the overlay of the machine it belongs to.

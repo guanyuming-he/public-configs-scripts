@@ -1,190 +1,81 @@
-"""Backend contract. Concrete XFCE/KDE/Windows adapters will implement this."""
+"""The contract between the engine and a desktop backend.
 
+A backend is a translator plus dumb storage:
+
+* `plan()` turns the portable configuration into *slots* (named places that
+  hold a value: an rc entry, an xfconf property, a registry value, a file)
+  and one-shot *steps* (things that can only be applied, not read back).
+  It may read the system but never changes it.
+* `read()` / `write()` access one slot. `write(slot, None)` deletes it.
+* `commit()` makes staged writes effective (reload a daemon, restart a
+  script) and returns warnings.
+
+The engine owns everything else: ownership ledger, restoring what the
+configuration no longer asks for, dry runs and reporting.
+"""
+
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Callable, Protocol, runtime_checkable
+from typing import Any, Protocol
 
-from .model import Action, DesktopConfiguration, Setting, Shortcut
+from .keys import KeyCombination
 
 
 @dataclass
 class ApplyReport:
 	applied: list[str] = field(default_factory=list)
-	planned: list[str] = field(
-		default_factory=list
-	)  # dry run: supported, would be applied
+	planned: list[str] = field(default_factory=list)  # dry run only
 	skipped: list[str] = field(default_factory=list)
 	warnings: list[str] = field(default_factory=list)
 	errors: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
-class ResolvedAction:
-	"""An action plus the config entry of the application it references, if any."""
+class Binding:
+	"""A shortcut as a backend sees it: all references already resolved."""
 
-	action: Action
-	application: dict | None = None
+	key: KeyCombination
+	action: str
+	argv: tuple[str, ...] = ()  # only for application.launch
+	description: str | None = None
 
-	def launch_command(self, backend_name: str) -> tuple[str, ...]:
-		"""Launch argv for this backend; raises LookupError if the application defines none."""
-		launch = (self.application or {}).get("launch", {}).get(backend_name)
-		if launch is None:
-			raise LookupError(
-				f"action {self.action.id!r}: application has no launch command for {backend_name!r}"
-			)
-		return tuple(launch)
-
-
-@runtime_checkable
-class DesktopBackend(Protocol):
 	@property
-	def name(self) -> str: ...
+	def id(self) -> str:
+		return str(self.key)
 
-	def supported_actions(self) -> set[str]:
-		"""Return semantic action names and extension action names supported by this backend."""
+
+Step = tuple[str, Callable[[], None]]
+
+
+@dataclass
+class Plan:
+	slots: dict[str, Any] = field(default_factory=dict)
+	steps: list[Step] = field(default_factory=list)
+	skipped: dict[str, str] = field(default_factory=dict)  # item -> reason
+
+	def skip(self, item: str, reason: str) -> None:
+		self.skipped[item] = reason
+
+
+class DesktopBackend(Protocol):
+	name: str
+	capabilities: frozenset[str]  # action names and setting keys
+
+	def plan(
+		self, shortcuts: Sequence[Binding], settings: Mapping[str, Any]
+	) -> Plan: ...
+
+	def read(self, slot: str) -> Any:
+		"""Current value of a slot; None if it does not exist."""
 		...
 
-	def supported_settings(self) -> set[str]:
-		"""Return the setting keys (see registry.CORE_SETTINGS) supported by this backend."""
+	def write(self, slot: str, value: Any) -> None:
+		"""Stage a new value; None deletes the slot."""
 		...
 
-	def check_conflicts(
-		self, config: DesktopConfiguration
-	) -> dict[str, list[str]]:
-		"""Map shortcut IDs to conflicts; the engine skips those shortcuts."""
-		...
-
-	def cleanup(self, config: DesktopConfiguration) -> None:
-		"""Remove stale resources owned by this backend; never touch unrelated resources."""
-		...
-
-	def apply_shortcut(
-		self, shortcut: Shortcut, action: ResolvedAction
-	) -> None:
-		"""Register/update one shortcut using the backend's native mechanism."""
-		...
-
-	def apply_setting(self, setting: Setting) -> None:
-		"""Apply one declarative setting using the backend's native mechanism."""
-		...
-
-	def finalize(self) -> None:
-		"""Commit staged work (e.g. write a generated script). Called once after all items.
-
-		apply_* may only stage changes; items are reported as applied only if this succeeds.
-		"""
+	def commit(self) -> list[str]:
+		"""Make staged writes effective. Returns warnings."""
 		...
 
 
-BACKENDS: dict[
-	str, Callable[[], DesktopBackend]
-] = {}  # name -> factory; concrete backends register here
-
-
-def capability_of(action: Action) -> str:
-	if action.type == "semantic":
-		return action.name
-	return (
-		f"extension:{action.name}"
-		if action.type == "extension"
-		else "command.execute"
-	)
-
-
-def apply_configuration(
-	config: DesktopConfiguration,
-	backend: DesktopBackend,
-	dry_run: bool = False,
-) -> ApplyReport:
-	"""Apply supported enabled items. Unsupported capabilities warn and skip.
-
-	apply_* may only stage changes, so items count as applied only after finalize() succeeds.
-	With dry_run only read-only conflict detection runs; no cleanup or application occurs.
-	Supported items that would be attempted go to `planned`.
-	"""
-	report = ApplyReport()
-	actions, settings = (
-		backend.supported_actions(),
-		backend.supported_settings(),
-	)
-	staged: list[str] = []
-
-	try:
-		conflicts = backend.check_conflicts(config)
-	except Exception as exc:
-		report.errors.append(
-			f"{backend.name}: conflict detection failed: {exc}"
-		)
-		return report
-
-	if not dry_run:
-		try:
-			backend.cleanup(config)
-		except Exception as exc:
-			report.errors.append(
-				f"{backend.name}: cleanup failed; nothing applied: {exc}"
-			)
-			return report
-
-	def resolve(action: Action) -> ResolvedAction:
-		app_id = action.application or action.parameters.get("application")
-		return ResolvedAction(
-			action, config.applications[app_id] if app_id else None
-		)
-
-	def run(
-		item: Shortcut | Setting,
-		capability: str,
-		supported: set[str],
-		call: Callable[[], None],
-	) -> None:
-		if not item.enabled:
-			report.skipped.append(item.id)
-		elif capability not in supported:
-			report.skipped.append(item.id)
-			report.warnings.append(
-				f"{backend.name}: {item.id!r} skipped; capability {capability!r} is unsupported"
-			)
-		elif dry_run:
-			report.planned.append(item.id)
-		else:
-			try:
-				call()
-				staged.append(item.id)
-			except Exception as exc:  # Backend failures are reported per item; later items can still apply.
-				report.errors.append(
-					f"{backend.name}: failed to apply {item.id!r}: {exc}"
-				)
-
-	for shortcut in config.shortcuts:
-		if shortcut.enabled and shortcut.id in conflicts:
-			report.skipped.append(shortcut.id)
-			report.warnings.extend(
-				f"{backend.name}: {shortcut.id!r} conflicts with {existing}; skipped"
-				for existing in conflicts[shortcut.id]
-			)
-			continue
-		action = config.actions[shortcut.action]
-		run(
-			shortcut,
-			capability_of(action),
-			actions,
-			lambda: backend.apply_shortcut(shortcut, resolve(action)),
-		)
-	for setting in config.settings:
-		run(
-			setting,
-			setting.key,
-			settings,
-			lambda: backend.apply_setting(setting),
-		)
-
-	if not dry_run:
-		try:
-			backend.finalize()
-			report.applied.extend(staged)
-		except Exception as exc:
-			report.errors.append(
-				f"{backend.name}: finalize failed; not persisted: {', '.join(staged)}: {exc}"
-			)
-
-	return report
+BACKENDS: dict[str, Callable[[], DesktopBackend]] = {}

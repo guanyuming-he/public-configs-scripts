@@ -1,0 +1,6 @@
+{
+  "schema_version": 2,
+  "settings": {
+    "display.resolution": {"width": 2560, "height": 1440, "refresh_rate_hz": 144, "device_name": "\\\\.\\DISPLAY1"}
+  }
+}

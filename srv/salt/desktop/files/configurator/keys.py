@@ -1,7 +1,7 @@
 """Canonical logical keyboard notation used by desktop-config."""
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 MODIFIERS = {"CTRL", "ALT", "SHIFT", "SUPER"}
 NAMED_KEYS = {
@@ -72,6 +72,16 @@ class KeyCombination:
 	def __str__(self) -> str:
 		return "+".join((*self.modifiers, self.key))
 
+	@property
+	def slug(self) -> str:
+		"""File-name-safe form, e.g. SUPER+PAGE_UP -> super-page-up."""
+		return str(self).lower().replace("+", "-").replace("_", "-")
+
+
+def is_plain(key: str) -> bool:
+	"""Letters, digits and F1-F24: spelled the same way everywhere."""
+	return bool(re.fullmatch(r"[A-Z0-9]|F([1-9]|1[0-9]|2[0-4])", key))
+
 
 def parse_key(value: str) -> KeyCombination:
 	if not isinstance(value, str) or not value:
@@ -88,13 +98,7 @@ def parse_key(value: str) -> KeyCombination:
 		raise ValueError(f"expected exactly one non-modifier key: {value!r}")
 
 	key = keys[0]
-	valid = (
-		key in NAMED_KEYS
-		or re.fullmatch(r"[A-Z]", key)
-		or re.fullmatch(r"[0-9]", key)
-		or re.fullmatch(r"F([1-9]|1[0-9]|2[0-4])", key)
-	)
-	if not valid:
+	if key not in NAMED_KEYS and not is_plain(key):
 		raise ValueError(f"unknown logical key {key!r} in {value!r}")
 
 	ordered_modifiers = tuple(

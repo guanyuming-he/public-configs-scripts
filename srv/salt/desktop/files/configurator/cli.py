@@ -1,50 +1,70 @@
 import argparse
 import sys
+from pathlib import Path
 
-from . import backends  # noqa: F401  (registers the available backends)
-from .backend import BACKENDS, apply_configuration
+from . import backends  # noqa: F401  (registers the backends)
+from .backend import BACKENDS
+from .engine import apply_configuration
 from .loader import ConfigurationError, load
+from .registry import BACKEND_NAMES
+
+
+def _paths(common: str, backend: str, overlay: str | None) -> list[Path]:
+	"""The unified file, plus the backend overlay if one exists."""
+	paths = [Path(common)]
+	found = Path(overlay) if overlay else paths[0].parent / f"{backend}.json"
+	if found.exists() or overlay:
+		paths.append(found)
+	return paths
 
 
 def main(argv: list[str] | None = None) -> int:
 	parser = argparse.ArgumentParser(
-		description="Validate or apply a desktop-config JSON file"
+		description="Validate or apply a desktop configuration. "
+		"<backend>.json next to the unified file is merged in automatically."
 	)
-	common = argparse.ArgumentParser(add_help=False)
-	common.add_argument("config", help="path to configuration JSON")
 	sub = parser.add_subparsers(dest="command", required=True)
-	sub.add_parser(
-		"validate", parents=[common], help="check the configuration"
+	check = sub.add_parser(
+		"validate", help="validate the unified file with every overlay"
 	)
-	apply = sub.add_parser(
-		"apply",
-		parents=[common],
-		help="apply the configuration with a backend",
+	check.add_argument("config", help="unified configuration JSON")
+	apply = sub.add_parser("apply", help="apply with one backend")
+	apply.add_argument("config", help="unified configuration JSON")
+	apply.add_argument("--backend", required=True, choices=BACKEND_NAMES)
+	apply.add_argument(
+		"--overlay", help="overlay JSON (default: <backend>.json)"
 	)
-	apply.add_argument("--backend", required=True, choices=sorted(BACKENDS))
 	apply.add_argument(
 		"--dry-run",
 		action="store_true",
-		help="resolve and report without changing anything",
+		help="show what would change without changing anything",
 	)
 	args = parser.parse_args(argv)
 
+	if args.command == "validate":
+		status = 0
+		for name in BACKEND_NAMES:
+			paths = _paths(args.config, name, None)
+			try:
+				config = load(*paths)
+			except ConfigurationError as exc:
+				print(f"{name}: {exc}", file=sys.stderr)
+				status = 2
+				continue
+			print(
+				f"{name}: ok ({len(config.shortcuts)} shortcuts, "
+				f"{len(config.settings)} settings, "
+				f"{len(paths)} file(s))"
+			)
+		return status
+
 	try:
-		config = load(args.config)
-	except ConfigurationError as exc:
+		config = load(*_paths(args.config, args.backend, args.overlay))
+		backend = BACKENDS[args.backend]()
+	except (ConfigurationError, RuntimeError) as exc:
 		print(exc, file=sys.stderr)
 		return 2
-	if args.command == "validate":
-		print(
-			f"Valid configuration: {len(config.shortcuts)} shortcuts, "
-			f"{len(config.actions)} actions, {len(config.applications)} applications, "
-			f"{len(config.settings)} settings"
-		)
-		return 0
-
-	report = apply_configuration(
-		config, BACKENDS[args.backend](), dry_run=args.dry_run
-	)
+	report = apply_configuration(config, backend, dry_run=args.dry_run)
 	for label in ("planned", "applied", "skipped", "warnings", "errors"):
 		stream = sys.stderr if label in ("warnings", "errors") else sys.stdout
 		for line in getattr(report, label):

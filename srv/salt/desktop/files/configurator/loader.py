@@ -1,4 +1,9 @@
-"""Load and validate a desktop-config JSON document."""
+"""Load, merge and validate desktop-config JSON documents.
+
+A configuration is one unified document plus, optionally, a per-backend
+overlay. Documents are folded in order; later ones override earlier ones by
+shortcut key, setting key and application id, and `null` removes an entry.
+"""
 
 import json
 from functools import cache
@@ -8,8 +13,8 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from .keys import parse_key
-from .model import Action, DesktopConfiguration, Setting, Shortcut
-from .registry import CORE_ACTIONS, CORE_SETTINGS
+from .model import Configuration, Shortcut
+from .registry import ACTIONS, BACKEND_NAMES, SETTINGS
 
 SCHEMA_PATH = (
 	Path(__file__).resolve().parent / "schemas" / "config.schema.json"
@@ -27,147 +32,109 @@ def _validator() -> Draft202012Validator:
 	return Draft202012Validator(schema)
 
 
-def _schema_errors(data: Any) -> list[str]:
+def _problems(schema: Any, value: Any) -> list[str]:
+	return [e.message for e in Draft202012Validator(schema).iter_errors(value)]
+
+
+def _schema_errors(label: str, data: Any) -> list[str]:
 	errors = sorted(
 		_validator().iter_errors(data),
 		key=lambda e: list(map(str, e.absolute_path)),
 	)
 	return [
-		f"{'.'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}"
+		f"{label}: {'.'.join(map(str, e.absolute_path)) or '<root>'}: "
+		f"{e.message}"
 		for e in errors
 	]
 
 
-def validate_data(data: Any) -> list[str]:
-	errors = _schema_errors(data)
-	if errors:
-		return errors
+def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
+	"""Merge (label, parsed JSON) documents, validate, build the model."""
+	errors: list[str] = []
+	launchers: dict[str, dict[str, tuple[str, ...]]] = {}
+	shortcuts: dict[str, dict] = {}
+	settings: dict[str, Any] = {}
 
-	applications = data["applications"]
-	actions = data["actions"]
-
-	for action_id, action in actions.items():
-		action_type = action["type"]
-		if action_type == "semantic":
-			name = action["name"]
-			spec = CORE_ACTIONS.get(name)
-			if spec is None:
-				errors.append(
-					f"actions.{action_id}: unknown core semantic action {name!r}; use a registered extension action for backend-specific operations"
-				)
-				continue
-			parameters = action.get("parameters", {})
-			for problem in spec.validate(parameters):
-				errors.append(f"actions.{action_id}: {problem}")
-			app_ref = parameters.get("application")
-			if app_ref is not None and app_ref not in applications:
-				errors.append(
-					f"actions.{action_id}: unknown application reference {app_ref!r}"
-				)
-		elif action_type == "command":
-			if action["application"] not in applications:
-				errors.append(
-					f"actions.{action_id}: unknown application reference {action['application']!r}"
-				)
-		# Extension actions are intentionally validated by their owning backend.
-
-	seen_ids: set[str] = set()
-	seen_keys: set[str] = set()
-	for i, binding in enumerate(data["shortcuts"]):
-		path = f"shortcuts[{i}]"
-		if binding["id"] in seen_ids:
-			errors.append(f"{path}: duplicate shortcut id {binding['id']!r}")
-		seen_ids.add(binding["id"])
-		if binding["action"] not in actions:
-			errors.append(
-				f"{path}: unknown action reference {binding['action']!r}"
-			)
-		try:
-			normalized = str(parse_key(binding["key"]))
-			if binding.get(
-				"enabled", True
-			):  # disabled shortcuts may share a key
-				if normalized in seen_keys:
+	for label, data in documents:
+		found = _schema_errors(label, data)
+		errors += found
+		if found:
+			continue
+		for app, spec in data.get("applications", {}).items():
+			commands = launchers.setdefault(app, {})
+			for backend, argv in spec.get("launch", {}).items():
+				if backend not in BACKEND_NAMES:
 					errors.append(
-						f"{path}: duplicate key combination {normalized!r}"
+						f"{label}: applications.{app}.launch: unknown "
+						f"backend {backend!r} (known: "
+						f"{', '.join(BACKEND_NAMES)})"
 					)
-				seen_keys.add(normalized)
-		except ValueError as exc:
-			errors.append(f"{path}.key: {exc}")
+				commands[backend] = tuple(argv)
+		seen: set[str] = set()
+		for i, item in enumerate(data.get("shortcuts", [])):
+			try:
+				key = str(parse_key(item["key"]))
+			except ValueError as exc:
+				errors.append(f"{label}: shortcuts[{i}].key: {exc}")
+				continue
+			if key in seen:
+				errors.append(f"{label}: duplicate shortcut key {key}")
+			seen.add(key)
+			shortcuts[key] = item
+		settings.update(data.get("settings", {}))
 
-	seen_setting_ids: set[str] = set()
-	for i, setting in enumerate(data.get("settings", [])):
-		if setting["id"] in seen_setting_ids:
-			errors.append(
-				f"settings[{i}]: duplicate setting id {setting['id']!r}"
-			)
-		seen_setting_ids.add(setting["id"])
-		spec = CORE_SETTINGS.get(setting["key"])
-		if spec is None:
-			errors.append(
-				f"settings[{i}]: unknown setting key {setting['key']!r}"
-			)
+	# Entries that an overlay set to null are removed.
+	shortcuts = {k: v for k, v in shortcuts.items() if v["action"] is not None}
+	settings = {k: v for k, v in settings.items() if v is not None}
+
+	for key, item in shortcuts.items():
+		action = item["action"]
+		parameters = item.get("parameters", {})
+		if action not in ACTIONS:
+			errors.append(f"shortcut {key}: unknown action {action!r}")
+			continue
+		errors += [
+			f"shortcut {key}: {p}"
+			for p in _problems(ACTIONS[action], parameters)
+		]
+		app = parameters.get("application")
+		if app is not None and app not in launchers:
+			errors.append(f"shortcut {key}: unknown application {app!r}")
+	for key, value in settings.items():
+		if key not in SETTINGS:
+			errors.append(f"setting {key!r}: unknown setting")
 		else:
-			errors.extend(
-				f"settings[{i}]: {problem}"
-				for problem in spec.validate(setting["value"])
-			)
+			errors += [
+				f"setting {key}: {p}" for p in _problems(SETTINGS[key], value)
+			]
 
-	return errors
-
-
-def from_data(data: dict[str, Any]) -> DesktopConfiguration:
-	errors = validate_data(data)
 	if errors:
 		raise ConfigurationError(
 			"Invalid desktop configuration:\n- " + "\n- ".join(errors)
 		)
 
-	actions: dict[str, Action] = {}
-	for action_id, raw in data["actions"].items():
-		actions[action_id] = Action(
-			id=action_id,
-			type=raw["type"],
-			name=raw.get("name"),
-			application=raw.get("application"),
-			parameters=raw.get("parameters", {}),
-			arguments=tuple(raw.get("arguments", [])),
-		)
-
-	shortcuts = tuple(
-		Shortcut(
-			id=item["id"],
-			key=parse_key(item["key"]),
-			action=item["action"],
-			enabled=item.get("enabled", True),
-			description=item.get("description"),
-		)
-		for item in data["shortcuts"]
-	)
-	settings = tuple(
-		Setting(
-			id=item["id"],
-			key=item["key"],
-			value=item["value"],
-			enabled=item.get("enabled", True),
-			description=item.get("description"),
-		)
-		for item in data.get("settings", [])
-	)
-	return DesktopConfiguration(
-		schema_version=data["schema_version"],
-		applications=data["applications"],
-		actions=actions,
-		shortcuts=shortcuts,
+	return Configuration(
+		launchers=launchers,
+		shortcuts=tuple(
+			Shortcut(
+				key=parse_key(key),
+				action=item["action"],
+				parameters=item.get("parameters", {}),
+				description=item.get("description"),
+			)
+			for key, item in shortcuts.items()
+		),
 		settings=settings,
 	)
 
 
-def load(path: str | Path) -> DesktopConfiguration:
-	try:
-		data = json.loads(Path(path).read_text(encoding="utf-8"))
-	except (OSError, json.JSONDecodeError) as exc:
-		raise ConfigurationError(str(exc)) from exc
-	if not isinstance(data, dict):
-		raise ConfigurationError("Configuration root must be a JSON object")
-	return from_data(data)
+def load(*paths: str | Path) -> Configuration:
+	"""Load documents in order (unified file first, overlay after)."""
+	documents = []
+	for path in paths:
+		try:
+			data = json.loads(Path(path).read_text(encoding="utf-8"))
+		except (OSError, json.JSONDecodeError) as exc:
+			raise ConfigurationError(f"{path}: {exc}") from exc
+		documents.append((Path(path).name, data))
+	return from_documents(documents)
