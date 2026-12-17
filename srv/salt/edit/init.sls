@@ -1,15 +1,9 @@
-{% set editor = grains.get('editor', []) %}
-{% set editor = [editor] if editor is string else editor %}
+{% from 'map.jinja' import lists %}
+{% set editors = ['vim', 'nvim', 'emacs'] | select('in', lists['editor']) | list %}
 
-{% if editor %}
+{% if editors %}
 include:
-{% if 'vim' in editor %}
-  - edit.vim
-{% endif %}
-{% if 'nvim' in editor %}
-  - edit.nvim
-{% endif %}
-{% if 'emacs' in editor %}
-  - edit.emacs
-{% endif %}
+{% for editor in editors %}
+  - edit.{{ editor }}
+{% endfor %}
 {% endif %}

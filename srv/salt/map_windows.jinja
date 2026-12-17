@@ -12,8 +12,8 @@
     None                               deliberately unavailable on Windows: it
                                        is named in the run output and skipped
 
-  A logical name that is missing from this map is ignored silently (it belongs
-  to another OS). Names that exist only on Windows appear only here.
+  A logical name that is missing from this map is skipped with a warning, the
+  same as None. Names that exist only on Windows appear only here.
 #}
 
 {# MinGW-w64 (winlibs build): gcc, g++, gfortran, gdb, binutils and
@@ -143,6 +143,52 @@
   'windows_terminal': 'microsoft-windows-terminal',
   'sysinternals': 'sysinternals',
   'powertoys': 'powertoys',
+}) %}
+
+{# Additional categories. A missing name (tmux, valgrind, ...) is reported. #}
+{% do windows_pkg_map.update({
+  'git': 'git',
+  'emacs': 'emacs',
+  'zstd': 'zstandard',
+  'virtualenv': None,
+
+  'ripgrep': 'ripgrep',
+  'fd': 'fd',
+  'fzf': 'fzf',
+  'bat': 'bat',
+  'jq': 'jq',
+  'windirstat': 'windirstat',
+  'iperf3': 'iperf3',
+  'aria2': 'aria2',
+  'restic': 'restic',
+  'rclone': 'rclone',
+
+  'shellcheck': 'shellcheck',
+  'shfmt': 'shfmt',
+  'clang_format': 'llvm',
+  'clang_tidy': 'llvm',
+  'cppcheck': 'cppcheck',
+  'ccache': 'ccache',
+  'patch': 'patch',
+  'just': 'just',
+  'hyperfine': 'hyperfine',
+  'git_lfs': 'git-lfs',
+  'gh': 'gh',
+  'doxygen': 'doxygen.install',
+  'graphviz': 'graphviz',
+  'pandoc': 'pandoc',
+  'nodejs': 'nodejs-lts',
+  'npm': 'nodejs-lts',
+  'podman': 'podman-cli',
+  'sqlite': 'sqlite',
+
+  'ffmpeg': 'ffmpeg',
+  'mpv': 'mpvio',
+  'obs_studio': 'obs-studio',
+  'audacity': 'audacity',
+  'libreoffice': 'libreoffice-fresh',
+  'meld': 'meld',
+  'wireshark': 'wireshark',
 }) %}
 
 {# Categories whose content differs on Windows from the neutral definition in
