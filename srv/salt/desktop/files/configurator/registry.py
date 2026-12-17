@@ -12,6 +12,12 @@ ACTIONS: dict[str, dict] = {
 	name: _NO_PARAMETERS
 	for name in (
 		"window.maximize",
+		"window.maximize_horizontal",
+		"window.maximize_vertical",
+		"window.raise",
+		"window.lower",
+		"window.shade",
+		"window.stick",
 		"window.minimize",
 		"window.restore",
 		"window.close",
@@ -48,6 +54,11 @@ _MINUTES = {"type": "integer", "minimum": 0, "maximum": 1440}
 
 SETTINGS: dict[str, dict] = {
 	"appearance.color_scheme": {"enum": ["light", "dark"]},
+	"appearance.cursor_size": {
+		"type": "integer", "minimum": 8, "maximum": 128
+	},
+	"appearance.cursor_theme": {"type": "string", "minLength": 1},
+	"appearance.font_antialiasing": {"type": "boolean"},
 	"display.resolution": {
 		"type": "object",
 		"additionalProperties": False,
@@ -72,6 +83,10 @@ SETTINGS: dict[str, dict] = {
 		"type": "integer",
 		"minimum": 1,
 		"maximum": 50,
+	},
+	"input.numlock_on_login": {"type": "boolean"},
+	"mouse.double_click_interval_ms": {
+		"type": "integer", "minimum": 100, "maximum": 1000
 	},
 	"sound.output_volume_percent": _PERCENT,
 	"sound.output_muted": {"type": "boolean"},

@@ -27,18 +27,17 @@ AHK_ACTIONS = {
 	"window.minimize": 'WinMinimize("A")',
 	"window.restore": 'WinRestore("A")',
 	"window.close": 'WinClose("A")',
-	"window.fullscreen": 'Send("{F11}")',
 	"window.keep_above": 'WinSetAlwaysOnTop(-1, "A")',
 	"window.tile_left": 'Send("#{Left}")',
 	"window.tile_right": 'Send("#{Right}")',
-	"window.tile_top": 'Send("#{Up}")',
-	"window.tile_bottom": 'Send("#{Down}")',
 	"window.move_next_screen": 'Send("#+{Right}")',
 	"window.move_previous_screen": 'Send("#+{Left}")',
 	"desktop.show": 'Send("#d")',
 	"overview.toggle": 'Send("#{Tab}")',
 	"workspace.next": 'Send("^#{Right}")',
 	"workspace.previous": 'Send("^#{Left}")',
+	"window.move_next_workspace": 'Send("^#+{Right}")',
+	"window.move_previous_workspace": 'Send("^#+{Left}")',
 	"system.lock": 'DllCall("LockWorkStation")',
 	"screenshot.region": 'Run("ms-screenclip:")',
 }
@@ -47,6 +46,8 @@ SETTINGS = {
 	"display.resolution",
 	"input.key_repeat_delay_ms",
 	"input.key_repeat_rate_hz",
+	"mouse.double_click_interval_ms",
+	"appearance.font_antialiasing",
 	"notifications.enabled",
 	"power.display_timeout_minutes",
 	"power.sleep_timeout_minutes",
@@ -132,7 +133,9 @@ def _hotkey(combo: KeyCombination) -> str:
 
 def _ahk_string(value: str) -> str:
 	"""Encode a Python string as an AutoHotkey v2 double-quoted literal."""
-	return '"' + value.replace("`", "``").replace('"', '`"') + '"'
+	value = value.replace("`", "``").replace('"', '`"')
+	value = value.replace("\r", "`r").replace("\n", "`n")
+	return '"' + value + '"'
 
 
 def _win32():
@@ -165,7 +168,7 @@ def _set_display_mode(mode: dict) -> None:
 	rate = mode.get("refresh_rate_hz")
 	if rate is not None:
 		fields |= 0x00400000  # DM_DISPLAYFREQUENCY
-		struct.pack_into("<I", devmode, 184, round(rate))
+		struct.pack_into("<I", devmode, 184, int(rate + 0.5))
 	struct.pack_into("<I", devmode, 72, fields)
 	struct.pack_into("<II", devmode, 172, mode["width"], mode["height"])
 	user32.ChangeDisplaySettingsExW.argtypes = [
@@ -189,6 +192,16 @@ def _set_display_mode(mode: dict) -> None:
 def _set_key_repeat(parameter: int, value: int) -> None:
 	# 0x3 = SPIF_UPDATEINIFILE | SPIF_SENDCHANGE: persist and broadcast.
 	if not _win32().SystemParametersInfoW(parameter, value, None, 0x3):
+		raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _set_double_click_time(value: int) -> None:
+	if not _win32().SystemParametersInfoW(0x0020, value, None, 0x3):
+		raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _set_font_smoothing(enabled: bool) -> None:
+	if not _win32().SystemParametersInfoW(0x004B, int(enabled), None, 0x3):
 		raise ctypes.WinError(ctypes.get_last_error())
 
 
@@ -222,17 +235,19 @@ class WindowsBackend:
 		if os.name != "nt":
 			raise RuntimeError("the Windows backend can only run on Windows")
 		local = Path(
-			os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")
+			os.environ.get("LOCALAPPDATA")
+			or Path.home() / "AppData" / "Local"
 		)
 		self._script = local / "DesktopConfig" / "shortcuts.ahk"
 		self._startup = (
-			Path(os.environ.get("APPDATA", Path.home()))
+			Path(
+				os.environ.get("APPDATA")
+				or Path.home() / "AppData" / "Roaming"
+			)
 			/ "Microsoft/Windows/Start Menu/Programs/Startup"
 			/ "DesktopConfig.cmd"
 		)
-		program_files = Path(
-			os.environ.get("ProgramFiles", r"C:\Program Files")
-		)
+		program_files = Path(os.environ.get("ProgramFiles") or r"C:\Program Files")
 		candidates = [
 			os.environ.get("AUTOHOTKEY_EXE"),
 			shutil.which("AutoHotkey64.exe"),
@@ -250,6 +265,8 @@ class WindowsBackend:
 	def plan(
 		self, shortcuts: Sequence[Binding], settings: Mapping[str, Any]
 	) -> Plan:
+		self._script_changed = False
+		self._theme_changed = False
 		plan = Plan()
 		script = ""
 		for binding in shortcuts:
@@ -271,7 +288,7 @@ class WindowsBackend:
 			plan.slots[f"file:{self._script}"] = _HEADER + script
 			command = subprocess.list2cmdline([self._ahk, str(self._script)])
 			plan.slots[f"file:{self._startup}"] = (
-				f'@echo off\r\nREM {MARKER}\r\nstart "" {command}\r\n'
+				f'@echo off\nREM {MARKER}\nstart "" {command}\n'
 			)
 		self._plan_settings(plan, settings)
 		return plan
@@ -294,16 +311,30 @@ class WindowsBackend:
 				)
 			elif key == "input.key_repeat_delay_ms":
 				# 0..3 = 250..1000 ms in 250 ms steps
-				step = max(0, min(3, round((value - 250) / 250)))
+				step = max(0, min(3, int((value - 250) / 250 + 0.5)))
 				plan.steps.append(
 					(
 						f"set key repeat delay (step {step})",
 						lambda step=step: _set_key_repeat(0x0017, step),
 					)
 				)
+			elif key == "appearance.font_antialiasing":
+				plan.steps.append(
+					(
+						f"set font smoothing to {value}",
+						lambda v=value: _set_font_smoothing(v),
+					)
+				)
+			elif key == "mouse.double_click_interval_ms":
+				plan.steps.append(
+					(
+						f"set double-click interval to {value} ms",
+						lambda v=value: _set_double_click_time(v),
+					)
+				)
 			elif key == "input.key_repeat_rate_hz":
 				# 0..31 = ~2.5..30 repeats per second
-				step = max(0, min(31, round((value - 2) / 28 * 31)))
+				step = max(0, min(31, int((value - 2) / 28 * 31 + 0.5)))
 				plan.steps.append(
 					(
 						f"set key repeat rate (step {step})",
@@ -361,28 +392,45 @@ class WindowsBackend:
 			winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE
 		) as key:
 			if value is None:
-				winreg.DeleteValue(key, name)
+				try:
+					winreg.DeleteValue(key, name)
+				except FileNotFoundError:
+					pass
 			else:
 				winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
 		self._theme_changed |= "Personalize" in slot
 
 	def commit(self) -> list[str]:
+		warnings = []
 		if self._theme_changed:
-			result = ctypes.c_ulong()
+			user32 = _win32()
+			send = user32.SendMessageTimeoutW
+			send.argtypes = [
+				ctypes.c_void_p,
+				ctypes.c_uint,
+				ctypes.c_size_t,
+				ctypes.c_void_p,
+				ctypes.c_uint,
+				ctypes.c_uint,
+				ctypes.POINTER(ctypes.c_size_t),
+			]
+			send.restype = ctypes.c_ssize_t
+			result = ctypes.c_size_t()
 			# WM_SETTINGCHANGE to all windows so apps pick up the theme.
-			_win32().SendMessageTimeoutW(
-				0xFFFF,
+			if not send(
+				ctypes.c_void_p(0xFFFF),
 				0x001A,
 				0,
-				"ImmersiveColorSet",
+				ctypes.cast(ctypes.c_wchar_p("ImmersiveColorSet"), ctypes.c_void_p),
 				0x2,
 				5000,
 				ctypes.byref(result),
-			)
+			):
+				warnings.append("windows: WM_SETTINGCHANGE broadcast failed")
 		if self._script_changed and self._ahk:
 			# #SingleInstance Force makes the new instance replace the old.
 			subprocess.Popen([self._ahk, str(self._script)], close_fds=True)
-		return []
+		return warnings
 
 
 BACKENDS["windows"] = WindowsBackend

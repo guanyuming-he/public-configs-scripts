@@ -39,7 +39,9 @@ def _short(value: Any, limit: int = 60) -> str:
 def _save(path: Path, ledger: dict) -> None:
 	path.parent.mkdir(parents=True, exist_ok=True)
 	temporary = path.with_suffix(".tmp")
-	temporary.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+	temporary.write_bytes(
+		(json.dumps(ledger, indent=2) + "\n").encode("utf-8")
+	)
 	temporary.replace(path)
 
 
@@ -102,6 +104,9 @@ def apply_configuration(
 				report.warnings.append(
 					f"{slot}: modified since it was applied; left untouched"
 				)
+				if not dry_run:
+					del ledger[slot]
+					_save(ledger_path, ledger)
 			elif dry_run:
 				report.planned.append(f"restore {slot}")
 				continue
@@ -112,7 +117,9 @@ def apply_configuration(
 				del ledger[slot]
 				_save(ledger_path, ledger)
 		except Exception as exc:
-			report.errors.append(f"{backend.name}: restore {slot}: {exc}")
+			report.warnings.append(
+				f"{backend.name}: could not restore {slot}: {exc}"
+			)
 
 	for slot, value in plan.slots.items():
 		try:
@@ -153,5 +160,5 @@ def apply_configuration(
 		try:
 			report.warnings.extend(backend.commit())
 		except Exception as exc:
-			report.errors.append(f"{backend.name}: commit failed: {exc}")
+			report.warnings.append(f"{backend.name}: commit failed: {exc}")
 	return report

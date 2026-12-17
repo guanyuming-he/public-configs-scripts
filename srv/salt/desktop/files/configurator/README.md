@@ -56,24 +56,34 @@ one key, see `keys.py`). Actions and settings are listed in `registry.py`.
 
 A backend only translates (`plan`) and touches storage (`read`/`write`/
 `commit`); see `backend.py`. State it can read and restore is a *slot*
-(rc entry, xfconf property, registry value, generated file). Things that can
-only be applied (volume, display mode, power plan) are one-shot *steps*.
+(rc entry, xfconf property, registry value, generated file, or supported live
+X11 setting). Things that can only be applied (volume, display mode, power
+plan, and some Windows system parameters) are one-shot *steps*.
 
 | Item | KDE | XFCE | Windows |
 |---|---|---|---|
 | window.maximize / minimize / close | yes | yes | yes |
-| window.fullscreen / keep_above | yes | yes | yes |
-| window.tile_* | yes | yes | yes (Win+arrow) |
+| window.maximize_horizontal / vertical | yes | yes | - |
+| window.raise / lower / shade / stick | yes | yes | - |
+| window.restore | - | - | yes |
+| window.fullscreen | yes | yes | - |
+| window.keep_above | yes | yes | yes |
+| window.tile_left / right | yes | yes | yes (Win+arrow) |
+| window.tile_top / bottom | yes | yes | - |
 | window.move_*_screen | yes | - | yes |
-| window.move_*_workspace | yes | yes | - |
+| window.move_*_workspace | yes | yes | yes |
 | workspace.next / previous | yes | yes | yes |
 | desktop.show | yes | yes | yes |
 | overview.toggle | yes | - | yes |
 | system.lock, screenshot.region | yes | yes | yes (Win+L is reserved) |
 | application.launch | yes | yes | yes |
 | appearance.color_scheme | yes (Breeze) | - | yes |
-| display.resolution | yes (`device_name`) | yes (`device_name`, X11) | yes |
+| display.resolution | yes (`device_name` + `refresh_rate_hz`) | yes (`device_name`, X11) | yes |
 | input.key_repeat_* | yes | yes | yes (native steps) |
+| input.numlock_on_login | yes | - | - |
+| mouse.double_click_interval_ms | yes | yes | yes |
+| appearance.cursor_size / cursor_theme | yes | yes | - |
+| appearance.font_antialiasing | yes | yes | yes (native step) |
 | sound.output_* | yes (`pactl`) | yes (`pactl`) | yes (`pycaw`) |
 | notifications.enabled | - | - | yes |
 | notifications.do_not_disturb | - | yes | - |
@@ -81,4 +91,7 @@ only be applied (volume, display mode, power plan) are one-shot *steps*.
 | power.sleep_timeout_minutes | - | - | yes |
 
 Multi-monitor: `display.resolution` holds one output (`device_name`).
-Put it in the overlay of the machine it belongs to.
+KDE also needs `refresh_rate_hz` to select an exact KScreen mode; XFCE uses
+`xrandr` and is limited to X11. Put machine-specific display settings in the
+appropriate overlay. Cursor settings are intentionally limited to KDE/XFCE;
+unsupported settings are warned and skipped rather than approximated.

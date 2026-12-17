@@ -28,10 +28,57 @@
     {
       "key": "SUPER+SHIFT+W",
       "action": "window.keep_above"
+    },
+    {
+      "key": "SUPER+E",
+      "action": "application.launch",
+      "parameters": {
+        "application": "files"
+      }
+    },
+    {
+      "key": "CTRL+ALT+T",
+      "action": "application.launch",
+      "parameters": {
+        "application": "terminal"
+      }
+    },
+    {
+      "key": "CTRL+SHIFT+ESC",
+      "action": "application.launch",
+      "parameters": {
+        "application": "task-manager"
+      }
+    },
+    {
+      "key": "SUPER+SHIFT+UP",
+      "action": "window.raise"
+    },
+    {
+      "key": "SUPER+SHIFT+DOWN",
+      "action": "window.lower"
+    },
+    {
+      "key": "SUPER+SHIFT+Z",
+      "action": "window.shade"
+    },
+    {
+      "key": "SUPER+SHIFT+A",
+      "action": "window.stick"
+    },
+    {
+      "key": "SUPER+SHIFT+H",
+      "action": "window.maximize_horizontal"
+    },
+    {
+      "key": "SUPER+SHIFT+V",
+      "action": "window.maximize_vertical"
     }
   ],
   "settings": {
     "notifications.do_not_disturb": false,
-    "power.display_timeout_minutes": 30
+    "power.display_timeout_minutes": 30,
+    "appearance.cursor_size": 24,
+    "appearance.cursor_theme": "Adwaita"
   }
 }
