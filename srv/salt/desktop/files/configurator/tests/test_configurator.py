@@ -2,6 +2,9 @@
 python -m pytest configurator/tests
 """
 
+import json
+from pathlib import Path
+
 import pytest
 from configurator import ConfigurationError, from_documents
 from configurator.backend import Binding, Plan
@@ -249,7 +252,9 @@ def test_new_window_actions_are_mapped():
 	assert kde.NATIVE["window.fullscreen"] == ("kwin", "Window Fullscreen")
 	assert "appearance.color_scheme" in kde.SETTINGS
 	assert "window.keep_above" in xfce4.WM_ACTIONS
-	assert "window.fullscreen" in windows.AHK_ACTIONS
+	assert "window.fullscreen" not in windows.AHK_ACTIONS
+	assert "window.tile_top" not in windows.AHK_ACTIONS
+	assert "window.tile_bottom" not in windows.AHK_ACTIONS
 	assert "window.keep_above" in windows.AHK_ACTIONS
 
 
@@ -274,3 +279,190 @@ def test_failed_setting_step_warns_and_continues(tmp_path):
 	assert "unavailable setting" in report.skipped
 	assert any("not supported here" in warning for warning in report.warnings)
 	assert "another setting" in report.applied
+
+
+
+def test_new_shared_settings_are_validated_and_planned():
+	config = from_documents([("c", doc(settings={
+		"mouse.double_click_interval_ms": 450,
+		"appearance.font_antialiasing": True,
+		"appearance.color_scheme": "light",
+	}))])
+	assert config.settings["mouse.double_click_interval_ms"] == 450
+	kde_plan = kde.KdeBackend().plan([], config.settings)
+	assert kde_plan.slots["kcminputrc:[Mouse] DoubleClickInterval"] == "450"
+	assert kde_plan.slots["kdeglobals:[General] XftAntialias"] == "1"
+	assert any(
+		label == "apply KDE color scheme BreezeLight"
+		for label, _ in kde_plan.steps
+	)
+	xfce_plan = xfce4.Xfce4Backend().plan([], config.settings)
+	assert xfce_plan.slots[
+		"xfconf:xsettings:/Net/DoubleClickTime"
+	] == "450"
+	assert xfce_plan.slots["xfconf:xsettings:/Xft/Antialias"] == "1"
+	windows_plan = windows.WindowsBackend._plan_settings
+	plan = Plan()
+	windows_plan(plan, config.settings)
+	assert [label for label, _ in plan.steps] == [
+		"set double-click interval to 450 ms",
+		"set font smoothing to True",
+	]
+
+
+def test_xfce_read_only_treats_missing_property_as_absent(monkeypatch):
+	def missing(*args):
+		raise RuntimeError('Property "/x" does not exist on channel "xsettings"')
+	monkeypatch.setattr(xfce4, "run", missing)
+	assert xfce4.Xfce4Backend().read("xfconf:xsettings:/x") is None
+
+
+def test_xfce_read_does_not_hide_connection_failures(monkeypatch):
+	def broken(*args):
+		raise RuntimeError("xfconf-query not found in PATH")
+	monkeypatch.setattr(xfce4, "run", broken)
+	with pytest.raises(RuntimeError, match="not found"):
+		xfce4.Xfce4Backend().read("xfconf:xsettings:/x")
+
+
+def test_engine_relinquishes_slot_after_user_edit(tmp_path):
+	ledger = tmp_path / "ledger.json"
+	store = {}
+	backend = FakeBackend(store)
+	config = from_documents([("c", doc(shortcuts=[
+		{"key": "SUPER+A", "action": "window.maximize"}
+	]))])
+	apply_configuration(config, backend, ledger_path=ledger)
+	store["key:SUPER+A"] = "changed by user"
+	smaller = from_documents([("c", doc())])
+	report = apply_configuration(smaller, backend, ledger_path=ledger)
+	assert store["key:SUPER+A"] == "changed by user"
+	assert any("modified since" in warning for warning in report.warnings)
+	assert json.loads(ledger.read_text()) == {}
+
+
+
+def test_workspace_move_actions_have_backend_mappings():
+	assert "window.restore" not in kde.NATIVE
+	assert "window.restore" not in xfce4.WM_ACTIONS
+	assert "window.move_next_workspace" in windows.AHK_ACTIONS
+	assert "window.move_previous_workspace" in windows.AHK_ACTIONS
+
+
+def test_xfce_conflict_scan_failure_warns_but_keeps_requested_shortcut(
+	monkeypatch,
+):
+	monkeypatch.setattr(
+		xfce4.Xfce4Backend, "_holders", staticmethod(lambda: None)
+	)
+	plan = xfce4.Xfce4Backend().plan(
+		bindings(("SUPER+UP", "window.tile_top")), {}
+	)
+	assert plan.slots[
+		"xfconf:xfce4-keyboard-shortcuts:/xfwm4/custom/<Super>Up"
+	] == "tile_up_key"
+	assert "shortcut conflict scan" in plan.skipped
+
+
+
+def test_extra_window_manager_actions_are_mapped_on_linux():
+	for action in (
+		"window.maximize_horizontal",
+		"window.maximize_vertical",
+		"window.raise",
+		"window.lower",
+		"window.shade",
+		"window.stick",
+	):
+		assert action in kde.NATIVE
+		assert action in xfce4.WM_ACTIONS
+		assert action not in windows.AHK_ACTIONS
+
+
+
+def test_kde_xset_repeat_uses_independent_reversible_slots(monkeypatch):
+	calls = []
+	monkeypatch.setattr(kde, "_read_xset_repeat", lambda: (500, 30))
+	monkeypatch.setattr(
+		kde, "_write_xset_repeat", lambda delay, rate: calls.append((delay, rate))
+	)
+	backend = kde.KdeBackend()
+	plan = backend.plan([], {"input.key_repeat_delay_ms": 400})
+	assert plan.slots["xset:repeat-delay"] == "400"
+	assert "xset:repeat-rate" not in plan.slots
+	assert backend.read("xset:repeat-delay") == "500"
+	backend.write("xset:repeat-delay", "500")
+	assert calls == [(500, 30)]
+
+
+def test_kde_xset_repeat_warns_on_wayland_but_keeps_persistent_setting(
+	monkeypatch,
+):
+	monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+	plan = kde.KdeBackend().plan([], {"input.key_repeat_delay_ms": 400})
+	assert plan.slots["kcminputrc:[Keyboard] RepeatDelay"] == "400"
+	assert "xset:repeat-delay" not in plan.slots
+	assert "input.key_repeat.live" in plan.skipped
+
+
+def test_generated_launcher_description_cannot_inject_desktop_entries():
+	binding = Binding(
+		parse_key("SUPER+A"),
+		"application.launch",
+		("my app", "--flag"),
+		"Friendly\nExec=evil",
+	)
+	launcher = kde.KdeBackend._launcher(binding)
+	assert "Name=Friendly Exec=evil\n" in launcher
+	assert launcher.count("\nExec=") == 1
+	assert 'Exec="my app" --flag\n' in launcher
+
+
+def test_ahk_string_escapes_control_characters():
+	assert windows._ahk_string('a"b\nc') == '"a`"b`nc"'
+
+
+def test_windows_commit_continues_after_theme_broadcast_failure(monkeypatch):
+	class FakeFunction:
+		def __call__(self, *args):
+			return 0
+
+	class FakeUser32:
+		SendMessageTimeoutW = FakeFunction()
+
+	backend = object.__new__(windows.WindowsBackend)
+	backend._theme_changed = True
+	backend._script_changed = True
+	backend._ahk = "AutoHotkey.exe"
+	backend._script = Path("shortcuts.ahk")
+	launched = []
+	monkeypatch.setattr(windows, "_win32", lambda: FakeUser32())
+	monkeypatch.setattr(
+		windows.subprocess,
+		"Popen",
+		lambda *args, **kwargs: launched.append(args),
+	)
+	warnings = backend.commit()
+	assert warnings == ["windows: WM_SETTINGCHANGE broadcast failed"]
+	assert launched == [(["AutoHotkey.exe", "shortcuts.ahk"],)]
+
+
+
+def test_xfce_resolution_is_skipped_on_wayland(monkeypatch):
+	monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+	plan = xfce4.Xfce4Backend().plan([], {
+		"display.resolution": {
+			"width": 1920, "height": 1080, "device_name": "DP-1"
+		}
+	})
+	assert "display.resolution" in plan.skipped
+	assert not plan.steps
+
+
+
+def test_windows_key_repeat_delay_rounds_to_nearest_supported_step():
+	plan = Plan()
+	windows.WindowsBackend._plan_settings(
+		plan, {"input.key_repeat_delay_ms": 375}
+	)
+	assert plan.steps[0][0] == "set key repeat delay (step 1)"

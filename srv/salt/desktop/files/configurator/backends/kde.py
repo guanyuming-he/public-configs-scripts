@@ -13,7 +13,6 @@ launcher .desktop files. Slot names: `<rcfile>:[<section>] <key>` and
 import logging
 import os
 from collections.abc import Mapping, Sequence
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +35,12 @@ INPUT_RC = "kcminputrc"
 # semantic action -> (kglobalshortcutsrc section, action name)
 NATIVE = {
 	"window.maximize": ("kwin", "Window Maximize"),
+	"window.maximize_horizontal": ("kwin", "Window Maximize Horizontal"),
+	"window.maximize_vertical": ("kwin", "Window Maximize Vertical"),
+	"window.raise": ("kwin", "Window Raise"),
+	"window.lower": ("kwin", "Window Lower"),
+	"window.shade": ("kwin", "Window Shade"),
+	"window.stick": ("kwin", "Window On All Desktops"),
 	"window.minimize": ("kwin", "Window Minimize"),
 	"window.close": ("kwin", "Window Close"),
 	"window.fullscreen": ("kwin", "Window Fullscreen"),
@@ -64,6 +69,11 @@ SETTINGS = {
 	"display.resolution",
 	"input.key_repeat_delay_ms",
 	"input.key_repeat_rate_hz",
+	"input.numlock_on_login",
+	"mouse.double_click_interval_ms",
+	"appearance.cursor_size",
+	"appearance.cursor_theme",
+	"appearance.font_antialiasing",
 	"sound.output_volume_percent",
 	"sound.output_muted",
 }
@@ -154,23 +164,21 @@ def _split_slot(slot: str) -> tuple[str, str, str]:
 	return rcfile, section, key
 
 
-def _xset_repeat(delay: int | None, rate: int | None) -> None:
+def _read_xset_repeat() -> tuple[int, int]:
 	import re
 
 	current = run("xset", "q")
 	match = re.search(
-		r"auto repeat delay:\s*(\d+)\s+repeat rate:\s*(\d+)", current
+		r"auto repeat delay:\s*(\d+)\s+repeat rate:\s*(\d+)",
+		current,
 	)
-	old_delay, old_rate = (
-		(int(match.group(1)), int(match.group(2))) if match else (500, 30)
-	)
-	run(
-		"xset",
-		"r",
-		"rate",
-		str(old_delay if delay is None else delay),
-		str(old_rate if rate is None else rate),
-	)
+	if not match:
+		raise RuntimeError("could not read keyboard repeat settings from xset")
+	return int(match.group(1)), int(match.group(2))
+
+
+def _write_xset_repeat(delay: int, rate: int) -> None:
+	run("xset", "r", "rate", str(delay), str(rate))
 
 
 class KdeBackend:
@@ -187,12 +195,18 @@ class KdeBackend:
 		self._apps_dir = data_home / "applications"
 		self._shortcuts_changed = False
 		self._launchers_changed = False
+		self._color_scheme_changed = False
+		self._color_scheme_applied = False
 
 	# -- planning ---------------------------------------------------------
 
 	def plan(
 		self, shortcuts: Sequence[Binding], settings: Mapping[str, Any]
 	) -> Plan:
+		self._shortcuts_changed = False
+		self._launchers_changed = False
+		self._color_scheme_changed = False
+		self._color_scheme_applied = False
 		plan = Plan()
 		rc = _parse_rc(self._config_home / SHORTCUTS_RC)
 
@@ -243,6 +257,12 @@ class KdeBackend:
 		if color_scheme is not None:
 			name = "BreezeLight" if color_scheme == "light" else "BreezeDark"
 			plan.slots[_slot("kdeglobals", "General", "ColorScheme")] = name
+			plan.steps.append(
+				(
+					f"apply KDE color scheme {name}",
+					lambda name=name: self._apply_color_scheme(name),
+				)
+			)
 
 		delay = settings.get("input.key_repeat_delay_ms")
 		rate = settings.get("input.key_repeat_rate_hz")
@@ -250,16 +270,38 @@ class KdeBackend:
 			plan.slots[_slot(INPUT_RC, "Keyboard", "RepeatDelay")] = str(delay)
 		if rate is not None:
 			plan.slots[_slot(INPUT_RC, "Keyboard", "RepeatRate")] = str(rate)
-		if (delay is not None or rate is not None) and (
-			os.environ.get("XDG_SESSION_TYPE", "x11").lower() == "x11"
-		):
-			# kcminputrc is the persistent source; this makes it live now.
-			plan.steps.append(
-				(
-					"apply key repeat to the running X11 session",
-					partial(_xset_repeat, delay, rate),
-				)
+		numlock = settings.get("input.numlock_on_login")
+		if numlock is not None:
+			plan.slots[_slot(INPUT_RC, "Keyboard", "NumLock")] = (
+				"1" if numlock else "0"
 			)
+		double_click = settings.get("mouse.double_click_interval_ms")
+		if double_click is not None:
+			plan.slots[_slot(INPUT_RC, "Mouse", "DoubleClickInterval")] = str(
+				double_click
+			)
+		cursor_size = settings.get("appearance.cursor_size")
+		if cursor_size is not None:
+			plan.slots[_slot(INPUT_RC, "Mouse", "cursorSize")] = str(cursor_size)
+		cursor_theme = settings.get("appearance.cursor_theme")
+		if cursor_theme is not None:
+			plan.slots[_slot(INPUT_RC, "Mouse", "cursorTheme")] = cursor_theme
+		font_antialiasing = settings.get("appearance.font_antialiasing")
+		if font_antialiasing is not None:
+			plan.slots[_slot("kdeglobals", "General", "XftAntialias")] = (
+				"1" if font_antialiasing else "0"
+			)
+		if delay is not None or rate is not None:
+			if os.environ.get("XDG_SESSION_TYPE", "x11").lower() != "x11":
+				plan.skip(
+					"input.key_repeat.live",
+					"live key repeat changes are only implemented for X11 sessions",
+				)
+			else:
+				if delay is not None:
+					plan.slots["xset:repeat-delay"] = str(delay)
+				if rate is not None:
+					plan.slots["xset:repeat-rate"] = str(rate)
 
 		mode = settings.get("display.resolution")
 		if mode is not None:
@@ -268,10 +310,14 @@ class KdeBackend:
 				plan.skip(
 					"display.resolution", "KDE needs device_name (e.g. DP-1)"
 				)
+			elif mode.get("refresh_rate_hz") is None:
+				plan.skip(
+					"display.resolution",
+					"KDE needs refresh_rate_hz to select an exact KScreen mode",
+				)
 			else:
-				spec = f"{mode['width']}x{mode['height']}"
-				if mode.get("refresh_rate_hz") is not None:
-					spec += f"@{mode['refresh_rate_hz']:g}"
+				rate = int(mode["refresh_rate_hz"] + 0.5)
+				spec = f"{mode['width']}x{mode['height']}@{rate}"
 				plan.steps.append(
 					(
 						f"set {output} to {spec}",
@@ -282,28 +328,53 @@ class KdeBackend:
 				)
 		plan_pactl(plan, settings)
 
+	def _apply_color_scheme(self, name: str) -> None:
+		run("plasma-apply-colorscheme", name)
+		self._color_scheme_applied = True
+
 	@staticmethod
 	def _launcher(binding: Binding) -> str:
+		name = (binding.description or binding.id).replace("\\", "\\\\")
+		name = name.replace("\r", " ").replace("\n", " ")
 		return (
 			f"[Desktop Entry]\n# {MARKER}\nType=Application\nNoDisplay=true\n"
-			f"Name={binding.description or binding.id}\n"
+			f"Name={name}\n"
 			f"Exec={' '.join(map(_exec_quote, binding.argv))}\n"
 		)
 
 	# -- storage ----------------------------------------------------------
 
 	def read(self, slot: str) -> str | None:
+		if slot in ("xset:repeat-delay", "xset:repeat-rate"):
+			delay, rate = _read_xset_repeat()
+			return str(delay if slot.endswith("delay") else rate)
 		if slot.startswith("file:"):
 			return read_file(slot[5:])
 		rcfile, section, key = _split_slot(slot)
 		return _parse_rc(self._config_home / rcfile).get((section, key))
 
 	def write(self, slot: str, value: str | None) -> None:
+		if slot in ("xset:repeat-delay", "xset:repeat-rate"):
+			if value is None:
+				raise RuntimeError("cannot delete a running X11 repeat setting")
+			try:
+				target = int(value)
+			except ValueError as exc:
+				raise RuntimeError("invalid saved X11 repeat setting") from exc
+			delay, rate = _read_xset_repeat()
+			if slot.endswith("delay"):
+				delay = target
+			else:
+				rate = target
+			_write_xset_repeat(delay, rate)
+			return
 		if slot.startswith("file:"):
 			write_file(slot[5:], value)
 			self._launchers_changed = True
 			return
 		rcfile, section, key = _split_slot(slot)
+		if rcfile == "kdeglobals" and section == "General" and key == "ColorScheme":
+			self._color_scheme_changed = True
 		groups = [a for g in section.split("][") for a in ("--group", g)]
 		command = [
 			first_tool("kwriteconfig6", "kwriteconfig5"),
@@ -318,6 +389,18 @@ class KdeBackend:
 
 	def commit(self) -> list[str]:
 		warnings = []
+		if self._color_scheme_changed and not self._color_scheme_applied:
+			try:
+				name = self.read(_slot("kdeglobals", "General", "ColorScheme"))
+				if name:
+					run("plasma-apply-colorscheme", name)
+				else:
+					warnings.append(
+						"kde: restored an unset color scheme; the live theme may "
+						"need a logout/login to return to its previous default"
+					)
+			except RuntimeError as exc:
+				warnings.append(f"kde: could not apply the color scheme: {exc}")
 		if self._launchers_changed:
 			try:
 				run(first_tool("kbuildsycoca6", "kbuildsycoca5"))

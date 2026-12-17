@@ -10,7 +10,8 @@
     "appearance.color_scheme": "dark",
     "notifications.enabled": true,
     "power.display_timeout_minutes": 15,
-    "power.sleep_timeout_minutes": 0
+    "power.sleep_timeout_minutes": 0,
+    "mouse.double_click_interval_ms": 400
   },
   "shortcuts": [
     {
@@ -23,16 +24,20 @@
       "parameters": {
         "application": "task-manager"
       }
-    }
-  ],
-  "applications": {
-    "task-manager": {
-      "description": "Task Manager",
-      "launch": {
-        "windows": [
-          "taskmgr.exe"
-        ]
+    },
+    {
+      "key": "SUPER+E",
+      "action": "application.launch",
+      "parameters": {
+        "application": "files"
+      }
+    },
+    {
+      "key": "CTRL+ALT+T",
+      "action": "application.launch",
+      "parameters": {
+        "application": "terminal"
       }
     }
-  }
+  ]
 }

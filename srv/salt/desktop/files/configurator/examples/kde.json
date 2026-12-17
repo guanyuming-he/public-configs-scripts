@@ -28,9 +28,54 @@
     {
       "key": "SUPER+SHIFT+W",
       "action": "window.keep_above"
+    },
+    {
+      "key": "SUPER+E",
+      "action": "application.launch",
+      "parameters": {
+        "application": "files"
+      }
+    },
+    {
+      "key": "CTRL+ALT+T",
+      "action": "application.launch",
+      "parameters": {
+        "application": "terminal"
+      }
+    },
+    {
+      "key": "SUPER+SHIFT+F",
+      "action": "window.fullscreen"
+    },
+    {
+      "key": "SUPER+SHIFT+UP",
+      "action": "window.raise"
+    },
+    {
+      "key": "SUPER+SHIFT+DOWN",
+      "action": "window.lower"
+    },
+    {
+      "key": "SUPER+SHIFT+Z",
+      "action": "window.shade"
+    },
+    {
+      "key": "SUPER+SHIFT+A",
+      "action": "window.stick"
+    },
+    {
+      "key": "SUPER+SHIFT+H",
+      "action": "window.maximize_horizontal"
+    },
+    {
+      "key": "SUPER+SHIFT+V",
+      "action": "window.maximize_vertical"
     }
   ],
   "settings": {
-    "appearance.color_scheme": "dark"
+    "appearance.color_scheme": "dark",
+    "appearance.cursor_size": 24,
+    "appearance.cursor_theme": "breeze_cursors",
+    "input.numlock_on_login": true
   }
 }

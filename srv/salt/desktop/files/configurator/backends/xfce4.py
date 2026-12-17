@@ -8,6 +8,7 @@ same key bound under the *other* provider (or spelled differently) would
 fire as well, so those entries are overridden with an empty value.
 """
 
+import os
 import re
 import shlex
 from collections.abc import Mapping, Sequence
@@ -21,6 +22,12 @@ CHANNEL = "xfce4-keyboard-shortcuts"
 
 WM_ACTIONS = {
 	"window.maximize": "maximize_window_key",
+	"window.maximize_horizontal": "maximize_horiz_key",
+	"window.maximize_vertical": "maximize_vert_key",
+	"window.raise": "raise_window_key",
+	"window.lower": "lower_window_key",
+	"window.shade": "shade_window_key",
+	"window.stick": "stick_window_key",
 	"window.minimize": "hide_window_key",
 	"window.close": "close_window_key",
 	"window.fullscreen": "fullscreen_key",
@@ -43,6 +50,10 @@ SETTINGS = {
 	"display.resolution",
 	"input.key_repeat_delay_ms",
 	"input.key_repeat_rate_hz",
+	"mouse.double_click_interval_ms",
+	"appearance.cursor_size",
+	"appearance.cursor_theme",
+	"appearance.font_antialiasing",
 	"sound.output_volume_percent",
 	"sound.output_muted",
 	"notifications.do_not_disturb",
@@ -169,7 +180,14 @@ class Xfce4Backend:
 			wanted[_normalize(key)] = (provider, key)
 
 		# Other entries on the same key would fire too: override them.
-		for path in self._holders():
+		holders = self._holders()
+		if holders is None:
+			plan.skip(
+				"shortcut conflict scan",
+				"could not enumerate existing XFCE shortcuts; conflicts may remain",
+			)
+			holders = []
+		for path in holders:
 			parts = path.split("/", 3)
 			if len(parts) != 4:
 				continue
@@ -199,11 +217,27 @@ class Xfce4Backend:
 						f"/xfce4-power-manager/blank-on-{supply}",
 						value,
 					)
+					put(
+						"xfce4-power-manager",
+						f"/xfce4-power-manager/dpms-on-{supply}-off",
+						value,
+					)
 			elif key == "input.key_repeat_delay_ms":
 				put("keyboards", "/Default/KeyRepeat/Delay", value)
 			elif key == "input.key_repeat_rate_hz":
 				put("keyboards", "/Default/KeyRepeat/Rate", value)
+			elif key == "mouse.double_click_interval_ms":
+				put("xsettings", "/Net/DoubleClickTime", value)
+			elif key == "appearance.cursor_size":
+				put("xsettings", "/Gtk/CursorThemeSize", value)
+			elif key == "appearance.cursor_theme":
+				put("xsettings", "/Gtk/CursorThemeName", value)
+			elif key == "appearance.font_antialiasing":
+				put("xsettings", "/Xft/Antialias", int(value))
 			elif key == "display.resolution":
+				if os.environ.get("XDG_SESSION_TYPE", "x11").lower() != "x11":
+					plan.skip(key, "xrandr display changes are only supported on X11")
+					continue
 				output = value.get("device_name")
 				if not output:
 					plan.skip(key, "XFCE needs device_name (e.g. HDMI-1)")
@@ -220,12 +254,12 @@ class Xfce4Backend:
 	# -- storage ----------------------------------------------------------
 
 	@staticmethod
-	def _holders() -> list[str]:
-		"""Every property path currently in the shortcuts channel."""
+	def _holders() -> list[str] | None:
+		"""Every property path, or None when enumeration was unavailable."""
 		try:
 			listing = run("xfconf-query", "-c", CHANNEL, "-lv")
 		except RuntimeError:
-			return []
+			return None
 		return [
 			parts[0]
 			for line in listing.splitlines()
@@ -236,8 +270,12 @@ class Xfce4Backend:
 		_, channel, prop = slot.split(":", 2)
 		try:
 			return run("xfconf-query", "-c", channel, "-p", prop).strip()
-		except RuntimeError:
-			return None  # property does not exist
+		except RuntimeError as exc:
+			# A missing property is normal; a missing executable or broken
+			# xfconfd connection must not masquerade as an absent value.
+			if "does not exist" in str(exc).lower():
+				return None
+			raise
 
 	def write(self, slot: str, value: str | None) -> None:
 		_, channel, prop = slot.split(":", 2)

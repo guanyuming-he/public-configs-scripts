@@ -1,33 +1,190 @@
 {
   "schema_version": 2,
   "applications": {
-    "terminal": {"description": "Terminal", "launch": {"kde": ["konsole"], "xfce4": ["xfce4-terminal"], "windows": ["cmd.exe"]}},
-    "browser": {"description": "Web browser", "launch": {"kde": ["firefox"], "xfce4": ["firefox"], "windows": ["firefox"]}},
-    "files": {"description": "File manager", "launch": {"kde": ["dolphin"], "xfce4": ["thunar"], "windows": ["explorer.exe"]}},
-    "settings": {"description": "System settings", "launch": {"kde": ["systemsettings"], "xfce4": ["xfce4-settings-manager"], "windows": ["explorer.exe", "ms-settings:"]}}
+    "terminal": {
+      "description": "Terminal",
+      "launch": {
+        "kde": [
+          "konsole"
+        ],
+        "xfce4": [
+          "xfce4-terminal"
+        ],
+        "windows": [
+          "cmd.exe"
+        ]
+      }
+    },
+    "browser": {
+      "description": "Web browser",
+      "launch": {
+        "kde": [
+          "firefox"
+        ],
+        "xfce4": [
+          "firefox"
+        ],
+        "windows": [
+          "firefox"
+        ]
+      }
+    },
+    "files": {
+      "description": "File manager",
+      "launch": {
+        "kde": [
+          "dolphin"
+        ],
+        "xfce4": [
+          "thunar"
+        ],
+        "windows": [
+          "explorer.exe"
+        ]
+      }
+    },
+    "settings": {
+      "description": "System settings",
+      "launch": {
+        "kde": [
+          "systemsettings"
+        ],
+        "xfce4": [
+          "xfce4-settings-manager"
+        ],
+        "windows": [
+          "explorer.exe",
+          "ms-settings:"
+        ]
+      }
+    },
+    "task-manager": {
+      "description": "Task manager",
+      "launch": {
+        "kde": [
+          "plasma-systemmonitor"
+        ],
+        "xfce4": [
+          "xfce4-taskmanager"
+        ],
+        "windows": [
+          "taskmgr.exe"
+        ]
+      }
+    }
   },
   "shortcuts": [
-    {"key": "SUPER+LEFT", "action": "window.tile_left"},
-    {"key": "SUPER+RIGHT", "action": "window.tile_right"},
-    {"key": "SUPER+UP", "action": "window.tile_top"},
-    {"key": "SUPER+DOWN", "action": "window.tile_bottom"},
-    {"key": "SUPER+F", "action": "window.fullscreen"},
-    {"key": "SUPER+M", "action": "window.minimize"},
-    {"key": "SUPER+PAGE_UP", "action": "window.maximize"},
-    {"key": "SUPER+PAGE_DOWN", "action": "window.minimize"},
-    {"key": "SUPER+SHIFT+LEFT", "action": "window.move_previous_screen"},
-    {"key": "SUPER+SHIFT+RIGHT", "action": "window.move_next_screen"},
-    {"key": "SUPER+CTRL+LEFT", "action": "workspace.previous"},
-    {"key": "SUPER+CTRL+RIGHT", "action": "workspace.next"},
-    {"key": "SUPER+CTRL+SHIFT+LEFT", "action": "window.move_previous_workspace"},
-    {"key": "SUPER+CTRL+SHIFT+RIGHT", "action": "window.move_next_workspace"},
-    {"key": "SUPER+TAB", "action": "overview.toggle"},
-    {"key": "SUPER+D", "action": "desktop.show"},
-    {"key": "SUPER+E", "action": "application.launch", "parameters": {"application": "files"}},
-    {"key": "SUPER+I", "action": "application.launch", "parameters": {"application": "settings"}},
-    {"key": "SUPER+L", "action": "system.lock"},
-    {"key": "SUPER+SHIFT+S", "action": "screenshot.region"},
-    {"key": "CTRL+ALT+T", "action": "application.launch", "parameters": {"application": "terminal"}}
+    {
+      "key": "SUPER+LEFT",
+      "action": "window.tile_left"
+    },
+    {
+      "key": "SUPER+RIGHT",
+      "action": "window.tile_right"
+    },
+    {
+      "key": "SUPER+UP",
+      "action": "window.tile_top"
+    },
+    {
+      "key": "SUPER+DOWN",
+      "action": "window.tile_bottom"
+    },
+    {
+      "key": "SUPER+F",
+      "action": "window.fullscreen"
+    },
+    {
+      "key": "SUPER+M",
+      "action": "window.minimize"
+    },
+    {
+      "key": "SUPER+PAGE_UP",
+      "action": "window.maximize"
+    },
+    {
+      "key": "SUPER+PAGE_DOWN",
+      "action": "window.minimize"
+    },
+    {
+      "key": "SUPER+SHIFT+LEFT",
+      "action": "window.move_previous_screen"
+    },
+    {
+      "key": "SUPER+SHIFT+RIGHT",
+      "action": "window.move_next_screen"
+    },
+    {
+      "key": "SUPER+CTRL+LEFT",
+      "action": "workspace.previous"
+    },
+    {
+      "key": "SUPER+CTRL+RIGHT",
+      "action": "workspace.next"
+    },
+    {
+      "key": "SUPER+CTRL+SHIFT+LEFT",
+      "action": "window.move_previous_workspace"
+    },
+    {
+      "key": "SUPER+CTRL+SHIFT+RIGHT",
+      "action": "window.move_next_workspace"
+    },
+    {
+      "key": "SUPER+TAB",
+      "action": "overview.toggle"
+    },
+    {
+      "key": "SUPER+D",
+      "action": "desktop.show"
+    },
+    {
+      "key": "SUPER+E",
+      "action": "application.launch",
+      "parameters": {
+        "application": "files"
+      }
+    },
+    {
+      "key": "SUPER+I",
+      "action": "application.launch",
+      "parameters": {
+        "application": "settings"
+      }
+    },
+    {
+      "key": "SUPER+L",
+      "action": "system.lock"
+    },
+    {
+      "key": "SUPER+SHIFT+S",
+      "action": "screenshot.region"
+    },
+    {
+      "key": "CTRL+ALT+T",
+      "action": "application.launch",
+      "parameters": {
+        "application": "terminal"
+      }
+    },
+    {
+      "key": "SUPER+B",
+      "action": "application.launch",
+      "parameters": {
+        "application": "browser"
+      }
+    },
+    {
+      "key": "SUPER+W",
+      "action": "window.close"
+    },
+    {
+      "key": "SUPER+SHIFT+ESC",
+      "action": "application.launch",
+      "parameters": {
+        "application": "task-manager"
+      }
+    }
   ],
   "settings": {
     "appearance.color_scheme": "light",
@@ -36,6 +193,8 @@
     "input.key_repeat_delay_ms": 400,
     "input.key_repeat_rate_hz": 30,
     "power.display_timeout_minutes": 30,
-    "power.sleep_timeout_minutes": 0
+    "power.sleep_timeout_minutes": 0,
+    "mouse.double_click_interval_ms": 400,
+    "appearance.font_antialiasing": true
   }
 }
