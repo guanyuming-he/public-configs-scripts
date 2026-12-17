@@ -1,9 +1,37 @@
 {
   "schema_version": 2,
   "applications": {
-    "runner": {"description": "Application finder", "launch": {"xfce4": ["xfce4-appfinder"]}}
+    "runner": {
+      "description": "Application finder",
+      "launch": {
+        "xfce4": [
+          "xfce4-appfinder"
+        ]
+      }
+    }
   },
   "shortcuts": [
-    {"key": "SUPER+R", "action": "application.launch", "parameters": {"application": "runner"}}
-  ]
+    {
+      "key": "SUPER+R",
+      "action": "application.launch",
+      "parameters": {
+        "application": "runner"
+      }
+    },
+    {
+      "key": "SUPER+SPACE",
+      "action": "application.launch",
+      "parameters": {
+        "application": "runner"
+      }
+    },
+    {
+      "key": "SUPER+SHIFT+W",
+      "action": "window.keep_above"
+    }
+  ],
+  "settings": {
+    "notifications.do_not_disturb": false,
+    "power.display_timeout_minutes": 30
+  }
 }

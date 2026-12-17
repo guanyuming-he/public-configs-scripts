@@ -131,7 +131,10 @@ def apply_configuration(
 			_save(ledger_path, ledger)
 			report.applied.append(slot)
 		except Exception as exc:
-			report.errors.append(f"{backend.name}: {slot}: {exc}")
+			report.skipped.append(slot)
+			report.warnings.append(
+				f"{backend.name}: {slot} could not be applied: {exc}"
+			)
 
 	for label, run in plan.steps:
 		if dry_run:
@@ -141,7 +144,10 @@ def apply_configuration(
 			run()
 			report.applied.append(label)
 		except Exception as exc:
-			report.errors.append(f"{backend.name}: {label}: {exc}")
+			report.skipped.append(label)
+			report.warnings.append(
+				f"{backend.name}: {label} could not be applied: {exc}"
+			)
 
 	if not dry_run:
 		try:

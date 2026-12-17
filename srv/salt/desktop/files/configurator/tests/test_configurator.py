@@ -242,3 +242,35 @@ def test_every_key_translates_or_is_cleanly_unsupported(translate):
 			assert translate(parse_key(f"CTRL+{key}"))
 		except ValueError:
 			pass  # unsupported keys must raise ValueError, nothing else
+
+
+
+def test_new_window_actions_are_mapped():
+	assert kde.NATIVE["window.fullscreen"] == ("kwin", "Window Fullscreen")
+	assert "appearance.color_scheme" in kde.SETTINGS
+	assert "window.keep_above" in xfce4.WM_ACTIONS
+	assert "window.fullscreen" in windows.AHK_ACTIONS
+	assert "window.keep_above" in windows.AHK_ACTIONS
+
+
+def test_failed_setting_step_warns_and_continues(tmp_path):
+	class StepBackend(FakeBackend):
+		def plan(self, shortcuts, settings):
+			plan = Plan()
+			plan.steps.extend([
+				("unavailable setting", lambda: (_ for _ in ()).throw(
+					RuntimeError("not supported here")
+				)),
+				("another setting", lambda: None),
+			])
+			return plan
+
+	report = apply_configuration(
+		from_documents([("c", doc())]),
+		StepBackend({}),
+		ledger_path=tmp_path / "ledger.json",
+	)
+	assert not report.errors
+	assert "unavailable setting" in report.skipped
+	assert any("not supported here" in warning for warning in report.warnings)
+	assert "another setting" in report.applied

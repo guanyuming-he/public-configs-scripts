@@ -23,6 +23,8 @@ WM_ACTIONS = {
 	"window.maximize": "maximize_window_key",
 	"window.minimize": "hide_window_key",
 	"window.close": "close_window_key",
+	"window.fullscreen": "fullscreen_key",
+	"window.keep_above": "above_key",
 	"window.tile_left": "tile_left_key",
 	"window.tile_right": "tile_right_key",
 	"window.tile_top": "tile_up_key",

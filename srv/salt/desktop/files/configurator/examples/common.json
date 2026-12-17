@@ -11,11 +11,12 @@
     {"key": "SUPER+RIGHT", "action": "window.tile_right"},
     {"key": "SUPER+UP", "action": "window.tile_top"},
     {"key": "SUPER+DOWN", "action": "window.tile_bottom"},
+    {"key": "SUPER+F", "action": "window.fullscreen"},
+    {"key": "SUPER+M", "action": "window.minimize"},
     {"key": "SUPER+PAGE_UP", "action": "window.maximize"},
     {"key": "SUPER+PAGE_DOWN", "action": "window.minimize"},
     {"key": "SUPER+SHIFT+LEFT", "action": "window.move_previous_screen"},
     {"key": "SUPER+SHIFT+RIGHT", "action": "window.move_next_screen"},
-
     {"key": "SUPER+CTRL+LEFT", "action": "workspace.previous"},
     {"key": "SUPER+CTRL+RIGHT", "action": "workspace.next"},
     {"key": "SUPER+CTRL+SHIFT+LEFT", "action": "window.move_previous_workspace"},
@@ -24,13 +25,16 @@
     {"key": "SUPER+D", "action": "desktop.show"},
     {"key": "SUPER+E", "action": "application.launch", "parameters": {"application": "files"}},
     {"key": "SUPER+I", "action": "application.launch", "parameters": {"application": "settings"}},
-
     {"key": "SUPER+L", "action": "system.lock"},
-    {"key": "SUPER+SHIFT+S", "action": "screenshot.region"}
+    {"key": "SUPER+SHIFT+S", "action": "screenshot.region"},
+    {"key": "CTRL+ALT+T", "action": "application.launch", "parameters": {"application": "terminal"}}
   ],
   "settings": {
     "appearance.color_scheme": "light",
     "sound.output_volume_percent": 100,
+    "sound.output_muted": false,
+    "input.key_repeat_delay_ms": 400,
+    "input.key_repeat_rate_hz": 30,
     "power.display_timeout_minutes": 30,
     "power.sleep_timeout_minutes": 0
   }

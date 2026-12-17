@@ -27,6 +27,8 @@ AHK_ACTIONS = {
 	"window.minimize": 'WinMinimize("A")',
 	"window.restore": 'WinRestore("A")',
 	"window.close": 'WinClose("A")',
+	"window.fullscreen": 'Send("{F11}")',
+	"window.keep_above": 'WinSetAlwaysOnTop(-1, "A")',
 	"window.tile_left": 'Send("#{Left}")',
 	"window.tile_right": 'Send("#{Right}")',
 	"window.tile_top": 'Send("#{Up}")',
