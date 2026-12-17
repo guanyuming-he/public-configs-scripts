@@ -2,7 +2,7 @@
 
 gpg_pkg:
   pkg.installed:
-    - pkgs: {{ pkg['gnupg']] | json }}
+    - pkgs: {{ pkg['gnupg'] | json }}
 
 gpg_dir:
   file.recurse:

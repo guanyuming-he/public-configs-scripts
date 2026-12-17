@@ -5,14 +5,14 @@
 
 {% set requirements_dir = 'devel/files/python' %}
 {% set requirements = salt['file.find'](
-    salt['config.get']('file_roots')[0] ~ '/' ~ requirements_dir,
+    salt['config.get']('file_roots')['base'][0] ~ '/' ~ requirements_dir,
     type='f',
     name='*-requirements.txt'
 ) %}
 
 {% for req in requirements %}
 {% set envname = req.split('/')[-1].replace('-requirements.txt', '') %}
-{% set envpath = {{home}}'/py-' ~ envname %}
+{% set envpath = home ~ '/py-' ~ envname %}
 
 {{ envpath }}:
   virtualenv.managed:

@@ -1,25 +1,18 @@
 {
   "schema_version": 2,
   "applications": {
-    "terminal": {"description": "Terminal", "launch": {"kde": ["konsole"], "xfce4": ["xfce4-terminal"], "windows": ["wt.exe"]}},
-    "browser": {"description": "Web browser", "launch": {"kde": ["firefox"], "xfce4": ["firefox"], "windows": ["cmd.exe", "/c", "start", "", "https://example.com"]}},
+    "terminal": {"description": "Terminal", "launch": {"kde": ["konsole"], "xfce4": ["xfce4-terminal"], "windows": ["cmd.exe"]}},
+    "browser": {"description": "Web browser", "launch": {"kde": ["firefox"], "xfce4": ["firefox"], "windows": ["firefox"]}},
     "files": {"description": "File manager", "launch": {"kde": ["dolphin"], "xfce4": ["thunar"], "windows": ["explorer.exe"]}},
     "settings": {"description": "System settings", "launch": {"kde": ["systemsettings"], "xfce4": ["xfce4-settings-manager"], "windows": ["explorer.exe", "ms-settings:"]}}
   },
   "shortcuts": [
-    {"key": "SUPER+1", "action": "application.launch", "parameters": {"application": "terminal"}},
-    {"key": "SUPER+2", "action": "application.launch", "parameters": {"application": "browser"}},
-    {"key": "SUPER+3", "action": "application.launch", "parameters": {"application": "files"}},
-    {"key": "SUPER+4", "action": "application.launch", "parameters": {"application": "settings"}},
-    {"key": "CTRL+ALT+T", "action": "application.launch", "parameters": {"application": "terminal"}},
-
     {"key": "SUPER+LEFT", "action": "window.tile_left"},
     {"key": "SUPER+RIGHT", "action": "window.tile_right"},
     {"key": "SUPER+UP", "action": "window.tile_top"},
     {"key": "SUPER+DOWN", "action": "window.tile_bottom"},
     {"key": "SUPER+PAGE_UP", "action": "window.maximize"},
     {"key": "SUPER+PAGE_DOWN", "action": "window.minimize"},
-    {"key": "ALT+F4", "action": "window.close"},
     {"key": "SUPER+SHIFT+LEFT", "action": "window.move_previous_screen"},
     {"key": "SUPER+SHIFT+RIGHT", "action": "window.move_next_screen"},
 
@@ -29,16 +22,16 @@
     {"key": "SUPER+CTRL+SHIFT+RIGHT", "action": "window.move_next_workspace"},
     {"key": "SUPER+TAB", "action": "overview.toggle"},
     {"key": "SUPER+D", "action": "desktop.show"},
+    {"key": "SUPER+E", "action": "application.launch", "parameters": {"application": "files"}},
+    {"key": "SUPER+I", "action": "application.launch", "parameters": {"application": "settings"}},
 
     {"key": "SUPER+L", "action": "system.lock"},
     {"key": "SUPER+SHIFT+S", "action": "screenshot.region"}
   ],
   "settings": {
-    "appearance.color_scheme": "dark",
-    "input.key_repeat_delay_ms": 400,
-    "input.key_repeat_rate_hz": 30,
-    "sound.output_volume_percent": 65,
-    "power.display_timeout_minutes": 10,
-    "power.sleep_timeout_minutes": 30
+    "appearance.color_scheme": "light",
+    "sound.output_volume_percent": 100,
+    "power.display_timeout_minutes": 30,
+    "power.sleep_timeout_minutes": 0
   }
 }

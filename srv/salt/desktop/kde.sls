@@ -8,4 +8,5 @@ setup_kde:
     - runas: {{user}}
     - name: >
         python3 -m desktop-configurator apply --backend kde
-        ./desktop-configurator/examples/windows-like-kde.json
+        --overlay ./desktop-configurator/examples/kde.json 
+        ./desktop-configurator/examples/common.json 

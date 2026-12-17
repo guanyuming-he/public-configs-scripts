@@ -19,4 +19,5 @@ setup_xfce:
     - runas: {{user}}
     - name: >
         python3 -m desktop-configurator apply --backend xfce
-        ./desktop-configurator/examples/windows-like-xfce4.json
+        --overlay ./desktop-configurator/examples/xfce4.json
+        ./desktop-configurator/examples/common.json
