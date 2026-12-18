@@ -16,7 +16,7 @@ ascii_only() {
 	_ascii_check_params "$1" || return 1
 
 	# delete all printable asciis and see if there's any left.
-	if LC_ALL=C tr -d '\11\12\15\40-\176' <"$1" | grep -q .; then
+	if [[ -n $(LC_ALL=C tr -d '\11\12\15\40-\176' <"$1" | od -An -tx1) ]]; then
 		echo "No."
 	else
 		echo "Yes."
@@ -36,11 +36,13 @@ ascii_erase() {
 	_ascii_check_params "$1" || return 1
 
 	# delete all printable asciis and see if there's any left.
-	tmp=$(mktemp XXXXXXXX)
-	if LC_ALL=C tr -cd '\11\12\15\40-\176' <"$1" >$tmp; then
-		mv $tmp "$1"
+	local tmp
+	tmp=$(mktemp) || return 1
+	# Write back with cat, so the file keeps its owner and permissions.
+	if LC_ALL=C tr -cd '\11\12\15\40-\176' <"$1" >"$tmp" && cat "$tmp" >"$1"; then
+		rm "$tmp"
 	else
-		rm $tmp
+		rm "$tmp"
 		echo "Could not erase non-asciis."
 		return 1
 	fi

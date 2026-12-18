@@ -1,6 +1,7 @@
 {% from 'map.jinja' import user, home %}
 
 include:
+  - devel.pkgs
   - devel.git
 
 spack:
@@ -10,6 +11,7 @@ spack:
     - user: {{user}}
     - rev: v1.1.1
     - require:
+      - sls: devel.pkgs
       - sls: devel.git
 
 spack_files:

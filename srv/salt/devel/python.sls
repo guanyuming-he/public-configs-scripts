@@ -1,4 +1,4 @@
-{% from "map.jinja" import home, user, is_windows %}
+{% from "map.jinja" import home, user, is_windows, install_pkgs %}
 
 # Each salt://devel/files/python/<envname>-requirements.txt
 # turns into a ~/py-<envname> venv
@@ -11,14 +11,14 @@ devel_python_venvs_unported:
 include:
   - devel.pkgs
 
-{% set requirements_dir = 'devel/files/python' %}
-{% set requirements = salt['file.find'](
-    salt['config.get']('file_roots')['base'][0] ~ '/' ~ requirements_dir,
-    type='f',
-    name='*-requirements.txt'
-) %}
+{# virtualenv.managed needs the virtualenv program on Salt 3007 and older. #}
+{{ install_pkgs('devel_python_venv_pkgs', 'devel_python_venv') }}
 
-{% for req in requirements %}
+{# Listed through the fileserver, so it works with a master and with
+   several file_roots too. #}
+{% set requirements_dir = 'devel/files/python' %}
+
+{% for req in salt['cp.list_master'](prefix=requirements_dir ~ '/') if req.endswith('-requirements.txt') %}
 {% set envname = req.split('/')[-1].replace('-requirements.txt', '') %}
 {% set envpath = home ~ '/py-' ~ envname %}
 
@@ -29,5 +29,6 @@ include:
     - user: {{user}}
     - require:
       - sls: devel.pkgs
+      - devel_python_venv_pkgs
 {% endfor %}
 {% endif %}
