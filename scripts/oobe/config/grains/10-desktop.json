@@ -19,6 +19,39 @@
       "default": "xfce"
     },
     {
+      "name": "desktop_flavor",
+      "type": "choice",
+      "prompt": "How much of the desktop environment do you want?",
+      "description": "minimal installs the bare desktop, standard the usual set, full everything the distribution offers. XFCE has no larger set than standard.",
+      "choices": [
+        {
+          "label": "minimal",
+          "value": "minimal"
+        },
+        {
+          "label": "standard",
+          "value": "standard"
+        },
+        {
+          "label": "full",
+          "value": "full"
+        }
+      ],
+      "default": "standard",
+      "when": {
+        "any": [
+          {
+            "grain": "desktop",
+            "equals": "xfce"
+          },
+          {
+            "grain": "desktop",
+            "equals": "kde"
+          }
+        ]
+      }
+    },
+    {
       "name": "desktop_apps",
       "type": "multi_choice",
       "prompt": "Which optional desktop application sets do you want?",
@@ -30,6 +63,18 @@
         {
           "label": "graphics",
           "value": "graphics"
+        },
+        {
+          "label": "office",
+          "value": "office"
+        },
+        {
+          "label": "media",
+          "value": "media"
+        },
+        {
+          "label": "devtools",
+          "value": "devtools"
         }
       ],
       "when": {
