@@ -19,29 +19,8 @@
       }
     },
     {
-      "key": "SUPER+SPACE",
-      "action": "application.launch",
-      "parameters": {
-        "application": "runner"
-      }
-    },
-    {
       "key": "SUPER+SHIFT+W",
       "action": "window.keep_above"
-    },
-    {
-      "key": "SUPER+E",
-      "action": "application.launch",
-      "parameters": {
-        "application": "files"
-      }
-    },
-    {
-      "key": "CTRL+ALT+T",
-      "action": "application.launch",
-      "parameters": {
-        "application": "terminal"
-      }
     },
     {
       "key": "SUPER+SHIFT+F",
