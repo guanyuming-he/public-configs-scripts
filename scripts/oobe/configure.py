@@ -126,11 +126,14 @@ def check_condition(cond, earlier, fail):
 	if "is_set" in cond:
 		return
 	if "contains" in cond:
-		if kind != "multi_choice":
+		if kind not in ("multi_choice", "string_list"):
 			raise fail(
-				f"'contains' needs a multi_choice grain, {ref!r} is {kind}"
+				f"'contains' needs a multi_choice or string_list grain, {ref!r} is {kind}"
 			)
-		if cond["contains"] not in choice_values(target):
+		if (
+			kind == "multi_choice"
+			and cond["contains"] not in choice_values(target)
+		):
 			raise fail(f"{cond['contains']!r} is not a choice of {ref!r}")
 		return
 	expected = cond["equals"]
@@ -220,15 +223,22 @@ def validate_value(d, value):
 			if value in choice_values(d)
 			else f"must be one of: {', '.join(choice_values(d))}"
 		)
-	if kind == "multi_choice":
+	if kind in ("multi_choice", "string_list"):
 		if not isinstance(value, list) or not all(
-			isinstance(v, str) for v in value
+			isinstance(v, str) and bool(v) for v in value
 		):
-			return "must be a list of strings (an empty list is allowed)"
+			return "must be a list of non-empty strings (an empty list is allowed)"
 		if len(set(value)) != len(value):
 			return "contains duplicates"
-		unknown = [v for v in value if v not in choice_values(d)]
-		return f"unknown choices: {', '.join(unknown)}" if unknown else None
+		if kind == "string_list":
+			if len(value) > d["max_items"]:
+				return f"must contain at most {d['max_items']} items"
+			if any(len(item) > 1024 for item in value):
+				return "each item must be at most 1024 characters"
+		if kind == "multi_choice":
+			unknown = [v for v in value if v not in choice_values(d)]
+			return f"unknown choices: {', '.join(unknown)}" if unknown else None
+		return None
 	if not isinstance(value, str) or not value:
 		return "must be a non-empty string"
 	if kind == "user":
@@ -337,22 +347,35 @@ def parse_text(line, _d):
 	return line
 
 
+def parse_string_list(line, _d):
+	"""Parse comma-separated arbitrary strings, trimming surrounding spaces."""
+	items = [item.strip() for item in line.split(",")]
+	if any(not item for item in items):
+		raise ValueError(
+			"empty list items are not allowed; separate values with commas"
+		)
+	if len(set(items)) != len(items):
+		raise ValueError("duplicate items are not allowed")
+	return items
+
+
 PARSERS = {
 	"boolean": parse_boolean,
 	"choice": parse_choice,
 	"multi_choice": parse_multi_choice,
+	"string_list": parse_string_list,
 	"string": parse_text,
 	"user": parse_text,
 }
 
 
 def parse_answer(line, d):
-	"""None means omit this grain; [] is an explicit empty multi-choice."""
+	"""None omits a grain; [] explicitly supplies an empty list."""
 	if line == "":
 		value = default_for(d)
 	elif line.lower() == "none":
 		value = None
-	elif d["type"] == "multi_choice" and line.lower() == "empty":
+	elif d["type"] in ("multi_choice", "string_list") and line.lower() == "empty":
 		value = []
 	else:
 		value = PARSERS[d["type"]](line, d)
@@ -373,6 +396,8 @@ def prompt_hint(d):
 		parts.append(kind)
 	if d["type"] == "multi_choice":
 		parts.append("empty = []")
+	elif d["type"] == "string_list":
+		parts.extend(("comma-separated values", "empty = []"))
 	if default is not None:
 		shown = (
 			", ".join(default)

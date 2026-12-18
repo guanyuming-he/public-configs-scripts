@@ -57,12 +57,12 @@
       "prompt": "Which optional desktop application sets do you want?",
       "choices": [
         {
-          "label": "document",
-          "value": "document"
-        },
-        {
           "label": "graphics",
           "value": "graphics"
+        },
+        {
+          "label": "document",
+          "value": "document"
         },
         {
           "label": "office",

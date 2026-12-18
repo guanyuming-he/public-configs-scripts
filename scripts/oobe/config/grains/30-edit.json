@@ -7,12 +7,12 @@
       "prompt": "Which editors do you want configured?",
       "choices": [
         {
-          "label": "vim",
-          "value": "vim"
-        },
-        {
           "label": "nvim",
           "value": "nvim"
+        },
+        {
+          "label": "vim",
+          "value": "vim"
         },
         {
           "label": "emacs",
