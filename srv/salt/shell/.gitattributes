@@ -1,2 +1,0 @@
-# Keep LF on every OS: Salt copies these files byte for byte.
-* text eol=lf
