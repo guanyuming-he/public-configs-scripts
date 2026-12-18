@@ -31,6 +31,18 @@
           "value": "rust"
         },
         {
+          "label": "node",
+          "value": "node"
+        },
+        {
+          "label": "containers",
+          "value": "containers"
+        },
+        {
+          "label": "database",
+          "value": "database"
+        },
+        {
           "label": "texlive",
           "value": "texlive"
         },
@@ -56,12 +68,80 @@
         {
           "label": "scripting",
           "value": "scripting"
+        },
+        {
+          "label": "docs",
+          "value": "docs"
+        },
+        {
+          "label": "lint",
+          "value": "lint"
+        },
+        {
+          "label": "tools",
+          "value": "tools"
+        },
+        {
+          "label": "git_extra",
+          "value": "git_extra"
+        },
+        {
+          "label": "profile",
+          "value": "profile"
         }
       ],
       "when": {
         "grain": "devel",
         "is_set": true
       }
+    },
+    {
+      "name": "toolchain",
+      "type": "multi_choice",
+      "prompt": "Which compiler toolchains do you want?",
+      "description": "Leave empty for the default: gnu on Linux, msvc on Windows. msvc exists on Windows only.",
+      "choices": [
+        {
+          "label": "gnu",
+          "value": "gnu"
+        },
+        {
+          "label": "llvm",
+          "value": "llvm"
+        },
+        {
+          "label": "msvc",
+          "value": "msvc"
+        }
+      ],
+      "when": {
+        "any": [
+          {
+            "grain": "devel",
+            "is_set": true
+          },
+          {
+            "grain": "devel_categories",
+            "is_set": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "git_name",
+      "type": "string",
+      "prompt": "What name should git put on your commits?",
+      "description": "Written to the shared git config. Leave empty to set it yourself in ~/.gitconfig.",
+      "pattern": "^[^\\r\\n]+$",
+      "max_length": 100
+    },
+    {
+      "name": "git_email",
+      "type": "string",
+      "prompt": "What email address should git put on your commits?",
+      "description": "Written to the shared git config. Leave empty to set it yourself in ~/.gitconfig.",
+      "pattern": "^[^@\\s]+@[^@\\s]+$",
+      "max_length": 100
     }
   ]
 }
