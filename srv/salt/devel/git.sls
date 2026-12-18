@@ -1,7 +1,18 @@
 # The git.sls installs git and configures it.
+# Salt owns ~/.config/git/config and ~/.config/git/ignore. ~/.gitconfig is
+# yours: it wins over Salt's file and receives `git config --global` changes.
 
-{% from "map.jinja" import user, home %}
-{% from "map.jinja" import install_pkgs, is_windows %}
+{% from "map.jinja" import user, home, install_pkgs, is_windows %}
+{% from "devel/map.jinja" import git %}
+
+{# Windows has no POSIX owner or mode. #}
+{% macro owner(mode) %}
+{%- if not is_windows %}
+    - user: {{ user }}
+    - group: {{ user }}
+    - mode: '{{ mode }}'
+{%- endif %}
+{%- endmacro %}
 
 {% if is_windows %}
 include:
@@ -10,29 +21,72 @@ include:
 
 {{ install_pkgs('devel_git_pkgs', 'devel_git') }}
 
-{% if not is_windows %}
+{# Built here and written with file.decode: templated files and `contents`
+   get CRLF line endings on Windows, decoded bytes do not. #}
+{% set lines = ['# Managed by Salt. Put your own settings in ~/.gitconfig.'] %}
+{% for section, values in git.items() %}
+{% do lines.append('[' ~ section ~ ']') %}
+{% for key, value in values.items() %}
+{% set text = value | string | lower if value is boolean else value | string %}
+{% set escaped = text.replace('\\', '\\\\').replace('"', '\\"') %}
+{% do lines.append('\t' ~ key ~ ' = "' ~ escaped ~ '"') %}
+{% endfor %}
+{% endfor %}
+{% set content = lines | join('\n') ~ '\n' %}
 
-#git_config:
-#  file.managed:
-#    - name: {{home}}/.gitconfig
-#    - source: salt://devel/files/git/.gitconfig
-#    - user: {{user}}
-#    - group: {{user}}
-#    - mode: 600
+git_config_dir:
+  file.directory:
+    - name: {{ (home ~ '/.config/git') | json }}
+    - makedirs: True
+{%- if not is_windows %}
+    - user: {{ user }}
+    - group: {{ user }}
+{%- endif %}
+
+git_config:
+  file.decode:
+    - name: {{ (home ~ '/.config/git/config') | json }}
+    - encoding_type: base64
+    - encoded_data: {{ content | base64_encode | json }}
+    - require:
+      - file: git_config_dir
+
+{% if not is_windows %}
+git_config_owner:
+  file.managed:
+    - name: {{ (home ~ '/.config/git/config') | json }}
+    - replace: False
+    - user: {{ user }}
+    - group: {{ user }}
+    - mode: '0600'
+    - require:
+      - file: git_config
+{% endif %}
+
+# Must exist, or `git config --global` writes into the file Salt owns.
+git_config_personal:
+  file.managed:
+    - name: {{ (home ~ '/.gitconfig') | json }}
+    - replace: False
+{%- if not is_windows %}
+    - user: {{ user }}
+    - group: {{ user }}
+{%- endif %}
 
 git_ignore:
   file.managed:
-    - name: {{home}}/.config/git/ignore
+    - name: {{ (home ~ '/.config/git/ignore') | json }}
     - source: salt://devel/files/git/.gitignore
-    - user: {{user}}
-    - group: {{user}}
-    - mode: 600
-    - makedirs: True
+{{- owner('0600') }}
+    - require:
+      - file: git_config_dir
 
-{{home}}/Documents/git_repos:
+{% if not is_windows %}
+git_repos_dir:
   file.directory:
-    - user: {{user}}
-    - group: {{user}}
+    - name: {{ (home ~ '/Documents/git_repos') | json }}
+    - user: {{ user }}
+    - group: {{ user }}
     - mode: 755
     - makedirs: True
 {% endif %}

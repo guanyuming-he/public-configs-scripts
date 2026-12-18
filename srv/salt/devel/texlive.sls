@@ -2,6 +2,11 @@
 
 {% from "map.jinja" import user, home %}
 
+# gpg: the public key for TeXLive. devel.pkgs: curl and perl.
+include:
+  - devel.pkgs
+  - gpg
+
 tl_working_dir:
   file.recurse:
     - name: {{home}}/.salt_working/texlive
@@ -10,10 +15,6 @@ tl_working_dir:
     - group: {{user}}
     - dir_mode: 700
     - makedirs: True
-
-# Needs gpg public key for texlive.
-include:
-  - gpg
 
 install_tl:
  cmd.script:
@@ -26,4 +27,5 @@ install_tl:
   - unless: 'su -l {{user}} -c "command -v tlmgr >/dev/null 2>&1"'
   - require:
     - file: tl_working_dir
+    - sls: devel.pkgs
     - sls: gpg

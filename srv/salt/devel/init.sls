@@ -1,7 +1,6 @@
 {% from 'map.jinja' import is_windows, lists %}
+{% from 'devel/map.jinja' import unsupported_on_windows %}
 {% set roles = lists['devel'] %}
-
-{% set unsup_win = ['texlive', 'spack'] %}
 
 include:
   - devel.pkgs
@@ -13,7 +12,7 @@ include:
 
 {% if not is_windows %}
 {% for role in roles %}
-{% if role in unsup_win %}
+{% if role in unsupported_on_windows %}
   - devel.{{role}}
 {% endif %}
 {% endfor %}
@@ -22,7 +21,7 @@ include:
 {# These are not ported to Windows yet. #}
 {% set unported = [] %}
 {% if is_windows %}
-{% for role in unsup_win %}
+{% for role in unsupported_on_windows %}
 {% if role in roles %}{% do unported.append(role) %}{% endif %}
 {% endfor %}
 {% endif %}
