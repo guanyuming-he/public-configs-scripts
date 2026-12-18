@@ -142,7 +142,8 @@
             "choice",
             "multi_choice",
             "string",
-            "user"
+            "user",
+            "string_list"
           ]
         },
         "prompt": {
@@ -177,6 +178,11 @@
         },
         "when": {
           "$ref": "#/definitions/condition"
+        },
+        "max_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
         }
       },
       "allOf": [
@@ -195,7 +201,8 @@
               },
               "choices": false,
               "pattern": false,
-              "max_length": false
+              "max_length": false,
+              "max_items": false
             }
           }
         },
@@ -216,7 +223,8 @@
                 "type": "string"
               },
               "pattern": false,
-              "max_length": false
+              "max_length": false,
+              "max_items": false
             }
           }
         },
@@ -241,7 +249,8 @@
                 }
               },
               "pattern": false,
-              "max_length": false
+              "max_length": false,
+              "max_items": false
             }
           }
         },
@@ -261,7 +270,36 @@
               "default": {
                 "type": "string"
               },
-              "choices": false
+              "choices": false,
+              "max_items": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string_list"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "max_items"
+            ],
+            "properties": {
+              "default": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                }
+              },
+              "choices": false,
+              "pattern": false,
+              "max_length": false
             }
           }
         },
@@ -278,7 +316,8 @@
               "default": false,
               "choices": false,
               "pattern": false,
-              "max_length": false
+              "max_length": false,
+              "max_items": false
             }
           }
         }
