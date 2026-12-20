@@ -13,9 +13,11 @@ import json
 import os
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 from common import loads_json, validate_grains_document
+from preview import PreviewError, Previewer
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_DIR = ROOT / "config"
@@ -299,6 +301,12 @@ class Terminal:
 		self._out.write(text + "\n")
 		self._out.flush()
 
+	def width(self):
+		try:
+			return os.get_terminal_size(self._out.fileno()).columns
+		except OSError:
+			return 80
+
 	def read(self, prompt):
 		self._out.write(prompt)
 		self._out.flush()
@@ -418,13 +426,33 @@ def prompt_hint(d):
 	return f"  [{'; '.join(parts)}] > " if parts else "  > "
 
 
-def ask_one(term, d):
+def show_packages(term, outcome):
+	if isinstance(outcome, PreviewError):
+		text = f"(no package preview: {outcome})"
+	elif outcome:
+		text = "packages: " + ", ".join(outcome)
+	else:
+		text = "(no packages added)"
+	term.say(
+		textwrap.fill(
+			text,
+			width=term.width() - 1,
+			initial_indent="     ",
+			subsequent_indent="       ",
+		)
+	)
+
+
+def ask_one(term, d, previews=None):
 	term.say()
 	term.say(d["prompt"])
 	if "description" in d:
 		term.say("  " + d["description"])
-	for number, item in enumerate(d.get("choices", []), 1):
+	choices = d.get("choices", [])
+	for number, (item, value) in enumerate(zip(choices, choice_values(d)), 1):
 		term.say(f"  {number}) {choice_label(item)}")
+		if previews and value in previews:
+			show_packages(term, previews[value])
 	prompt = prompt_hint(d)
 	while True:
 		try:
@@ -438,7 +466,7 @@ def ask_one(term, d):
 			term.say(f"  ! {exc}")
 
 
-def ask_questions(term, groups):
+def ask_questions(term, groups, previewer=None):
 	answers = {}
 	for title, grains in groups:
 		heading_shown = False
@@ -448,13 +476,22 @@ def ask_questions(term, groups):
 			if not heading_shown:
 				term.say(f"\n=== {title} ===")
 				heading_shown = True
-			value = ask_one(term, d)
+			previews = None
+			if previewer and "choices" in d:
+				term.say(f"\nLooking up packages for {d['name']}...")
+				previews = previewer.preview(
+					d["name"],
+					choice_values(d),
+					d["type"] == "choice",
+					answers,
+				)
+			value = ask_one(term, d, previews)
 			if value is not None:
 				answers[d["name"]] = value
 	return answers
 
 
-def cmd_ask(_args):
+def cmd_ask(args):
 	if os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() == 0:
 		die("run 'ask' as a normal user; only the apply step needs root")
 	try:
@@ -465,7 +502,14 @@ def cmd_ask(_args):
 	term.say(
 		"Configuration wizard. Ctrl-C aborts; nothing is installed by this step."
 	)
-	answers = ask_questions(term, groups)
+	previewer = None if args.no_preview else Previewer()
+	if previewer:
+		term.say(
+			"Package lists show what each option adds to your earlier "
+			"answers. They are rendered from the Salt states; nothing is "
+			"installed."
+		)
+	answers = ask_questions(term, groups, previewer)
 	problems = validate_answers(groups, answers)
 	if problems:
 		die("answers failed final validation:\n  " + "\n  ".join(problems))
@@ -488,8 +532,13 @@ def main():
 		formatter_class=argparse.RawDescriptionHelpFormatter,
 	)
 	commands = parser.add_subparsers(dest="command", required=True)
-	commands.add_parser(
+	ask = commands.add_parser(
 		"ask", help="ask questions and print the grains document"
+	)
+	ask.add_argument(
+		"--no-preview",
+		action="store_true",
+		help="do not show the packages each option installs",
 	)
 	args = parser.parse_args()
 	try:
