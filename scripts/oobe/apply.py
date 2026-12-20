@@ -79,28 +79,28 @@ def main():
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         die("must run as root")
 
-    parser = argparse.ArgumentParser(description=__doc__, 
-		formatter_class=argparse.RawDescriptionHelpFormatter
-	)
-	parser.add_argument("-a", "--apply",
-		action="store_true",
-		description="Apply via salt?",
-		default=True
-	)
-    parser.add_argument("--dry-run", 
-		action="store_true", 
-		help="apply Salt states with test=True"
-	)
-	parser.add_argument("file", 
-		nargs="?" 
-	)
+    parser = argparse.ArgumentParser(description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("-a", "--apply",
+        action="store_true",
+        help="Apply via salt?",
+        default=True
+    )
+    parser.add_argument("--dry-run",
+        action="store_true",
+        help="apply Salt states with test=True"
+    )
+    parser.add_argument("file",
+        nargs="?"
+    )
 
     args = parser.parse_args()
-	if args.file is None:
-		content = sys.stdin.read()
-	else:
-		with open(args.file, "r") as f:
-			content = f.read()
+    if args.file is None:
+        content = sys.stdin.read()
+    else:
+        with open(args.file, "r") as f:
+            content = f.read()
 
     term = Terminal()
     what = "a test-mode run of the states" if args.dry_run else "the states"
@@ -114,13 +114,13 @@ def main():
         die("aborted; nothing was changed")
 
     try:
-		changed = install_file(content)
+        changed = install_file(content)
     except OSError as exc:
         die(f"could not install {GRAINS_FILE}: {exc}")
     term.say(f"{GRAINS_FILE} " + ("installed." if changed else "already up to date."))
 
-	if not args.apply
-		return 0
+    if not args.apply:
+        return 0
 
     salt_call = shutil.which("salt-call")
     if salt_call is None:
