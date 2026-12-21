@@ -342,7 +342,6 @@ def lint(salt_root: Path, grains_dir: Path) -> list[Finding]:
 
 	findings.extend(_check_desktop(salt_root, groups, categories, definitions))
 	findings.extend(_check_toolchain(toolchains, definitions))
-	findings.extend(_check_utility(salt_root, definitions))
 	return sorted(
 		findings, key=lambda item: (item.severity, item.code, item.message)
 	)
@@ -393,37 +392,6 @@ def _check_desktop(salt_root, groups, categories, definitions):
 			)
 		)
 	return findings
-
-
-def _check_utility(salt_root, definitions):
-	"""Check the explicit utility choices against their selectable states.
-
-	Unlike ordinary state groups, utility/ has an init.sls and a pkgs.sls
-	orchestrator, so its selectable category states are not discovered as a
-	group by discover_groups().
-	"""
-	definition = definitions.get("utility")
-	if definition is None:
-		return []
-	state_dir = salt_root / "utility"
-	if not state_dir.is_dir():
-		return []
-	actual = _values(definition)
-	expected = {
-		path.stem
-		for path in state_dir.glob("*.sls")
-		if path.stem not in {"init", "pkgs"}
-	}
-	if actual == expected:
-		return []
-	return [
-		Finding(
-			"WARNING",
-			"CHOICE003",
-			"'utility' choices differ from the selectable utility states",
-			tuple(sorted(actual ^ expected)),
-		)
-	]
 
 
 def _check_toolchain(toolchains, definitions):

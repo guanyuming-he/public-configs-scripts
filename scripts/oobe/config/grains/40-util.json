@@ -2,25 +2,9 @@
   "title": "Utilities",
   "grains": [
     {
-      "name": "utility",
+      "name": "utility.pkgs",
       "type": "multi_choice",
-      "prompt": "Which utility package groups do you want?",
-      "choices": [
-        {"label": "archive", "value": "archive"},
-        {"label": "backup", "value": "backup"},
-        {"label": "filesystem", "value": "filesystem"},
-        {"label": "math", "value": "math"},
-        {"label": "monitor", "value": "monitor"},
-        {"label": "netdiag", "value": "netdiag"},
-        {"label": "network", "value": "network"},
-        {"label": "scripting", "value": "scripting"},
-        {"label": "search", "value": "search"},
-        {"label": "security", "value": "security"},
-        {"label": "shell", "value": "shell"},
-        {"label": "storage", "value": "storage"},
-        {"label": "system", "value": "system"},
-        {"label": "terminal", "value": "terminal"}
-      ]
+      "prompt": "Which utility package groups do you want?"
     }
   ]
 }
