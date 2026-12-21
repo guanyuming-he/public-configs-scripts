@@ -12,9 +12,12 @@
       "name": "windows_documents",
       "type": "string",
       "prompt": "Where is your Documents folder?",
-      "description": "Windows only. Leave empty to use the default, Documents in your user profile. Set it when Documents is redirected, for example to OneDrive.",
+      "description": "Leave empty to use the default, Documents in your user profile. Set it when Documents is redirected, for example to OneDrive.",
       "pattern": "^[A-Za-z]:[\\\\/][^<>\"|?*]*$",
-      "max_length": 260
+      "max_length": 260,
+      "when": {
+        "platform": "windows"
+      }
     }
   ]
 }

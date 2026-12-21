@@ -2,24 +2,17 @@
   "title": "Desktop",
   "grains": [
     {
-      "name": "desktop",
+      "name": "desktop.environment",
       "type": "choice",
       "prompt": "Which desktop environment do you use?",
-      "description": "Selects desktop-specific configuration. Type 'none' on a machine without a desktop.",
-      "choices": [
-        {
-          "label": "xfce",
-          "value": "xfce"
-        },
-        {
-          "label": "kde",
-          "value": "kde"
-        }
-      ],
-      "default": "xfce"
+      "description": "Selects desktop-specific configuration. Type 'none' on a machine without a desktop. Windows always has one.",
+      "default": "xfce",
+      "when": {
+        "platform": "linux"
+      }
     },
     {
-      "name": "desktop_flavor",
+      "name": "desktop.flavor",
       "type": "choice",
       "prompt": "How much of the desktop environment do you want?",
       "description": "minimal installs the bare desktop, standard the usual set, full everything the distribution offers. XFCE has no larger set than standard.",
@@ -39,47 +32,24 @@
       ],
       "default": "standard",
       "when": {
-        "any": [
-          {
-            "grain": "desktop",
-            "equals": "xfce"
-          },
-          {
-            "grain": "desktop",
-            "equals": "kde"
-          }
-        ]
+        "grain": "desktop.environment",
+        "is_set": true
       }
     },
     {
-      "name": "desktop_apps",
+      "name": "desktop.apps",
       "type": "multi_choice",
       "prompt": "Which optional desktop application sets do you want?",
-      "choices": [
-        {
-          "label": "graphics",
-          "value": "graphics"
-        },
-        {
-          "label": "document",
-          "value": "document"
-        },
-        {
-          "label": "office",
-          "value": "office"
-        },
-        {
-          "label": "media",
-          "value": "media"
-        },
-        {
-          "label": "devtools",
-          "value": "devtools"
-        }
-      ],
       "when": {
-        "grain": "desktop",
-        "is_set": true
+        "any": [
+          {
+            "platform": "windows"
+          },
+          {
+            "grain": "desktop.environment",
+            "is_set": true
+          }
+        ]
       }
     }
   ]

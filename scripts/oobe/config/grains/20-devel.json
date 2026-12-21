@@ -2,101 +2,22 @@
   "title": "Development",
   "grains": [
     {
-      "name": "devel",
+      "name": "devel.languages",
       "type": "multi_choice",
-      "prompt": "Which development roles do you need?",
-      "choices": [
-        {
-          "label": "c++",
-          "value": "c++"
-        },
-        {
-          "label": "fortran",
-          "value": "fortran"
-        },
-        {
-          "label": "python",
-          "value": "python"
-        },
-        {
-          "label": "go",
-          "value": "go"
-        },
-        {
-          "label": "java",
-          "value": "java"
-        },
-        {
-          "label": "rust",
-          "value": "rust"
-        },
-        {
-          "label": "node",
-          "value": "node"
-        },
-        {
-          "label": "containers",
-          "value": "containers"
-        },
-        {
-          "label": "database",
-          "value": "database"
-        },
-        {
-          "label": "texlive",
-          "value": "texlive"
-        },
-        {
-          "label": "spack",
-          "value": "spack"
-        }
-      ]
+      "prompt": "Which programming languages and toolchains do you need?"
     },
     {
-      "name": "devel_categories",
+      "name": "devel.roles",
       "type": "multi_choice",
-      "prompt": "Which general development tool categories do you want?",
-      "choices": [
-        {
-          "label": "build",
-          "value": "build"
-        },
-        {
-          "label": "debug",
-          "value": "debug"
-        },
-        {
-          "label": "scripting",
-          "value": "scripting"
-        },
-        {
-          "label": "docs",
-          "value": "docs"
-        },
-        {
-          "label": "lint",
-          "value": "lint"
-        },
-        {
-          "label": "tools",
-          "value": "tools"
-        },
-        {
-          "label": "git_extra",
-          "value": "git_extra"
-        },
-        {
-          "label": "profile",
-          "value": "profile"
-        }
-      ],
-      "when": {
-        "grain": "devel",
-        "is_set": true
-      }
+      "prompt": "Which development environments and special tools do you need?"
     },
     {
-      "name": "toolchain",
+      "name": "devel.categories",
+      "type": "multi_choice",
+      "prompt": "Which general development tool categories do you want?"
+    },
+    {
+      "name": "devel.toolchain",
       "type": "multi_choice",
       "prompt": "Which compiler toolchains do you want?",
       "description": "Leave empty for the default: gnu on Linux, msvc on Windows. msvc exists on Windows only.",
@@ -117,18 +38,22 @@
       "when": {
         "any": [
           {
-            "grain": "devel",
+            "grain": "devel.languages",
             "is_set": true
           },
           {
-            "grain": "devel_categories",
+            "grain": "devel.roles",
+            "is_set": true
+          },
+          {
+            "grain": "devel.categories",
             "is_set": true
           }
         ]
       }
     },
     {
-      "name": "git_name",
+      "name": "devel.git.name",
       "type": "string",
       "prompt": "What name should git put on your commits?",
       "description": "Written to the shared git config. Leave empty to set it yourself in ~/.gitconfig.",
@@ -136,7 +61,7 @@
       "max_length": 100
     },
     {
-      "name": "git_email",
+      "name": "devel.git.email",
       "type": "string",
       "prompt": "What email address should git put on your commits?",
       "description": "Written to the shared git config. Leave empty to set it yourself in ~/.gitconfig.",
