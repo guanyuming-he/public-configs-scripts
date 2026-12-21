@@ -11,6 +11,7 @@ grain_warnings:
 include:
   - packages
   - edit
+  - utility
 {% if not is_windows %}
   - shell
 {% endif %}

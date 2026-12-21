@@ -16,14 +16,13 @@ asked for too.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from common import discover_groups
+from common import discover_groups, loads_json
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
@@ -39,6 +38,16 @@ BUILTIN_GRAINS = {
 	"serialnumber", "biosversion", "biosreleasedate", "pythonversion",
 }  # fmt: skip
 INTERNAL_GRAINS = {"oobe_preview"}
+# These directories contain implementation states included explicitly by
+# packages/init.sls or their parent state. They are not selectable grain
+# groups, even though discover_groups can see their .sls files.
+NON_SELECTABLE_GROUPS = {
+	"desktop.packages",
+	"desktop_apps",
+	"devel.packages",
+	"gpg.packages",
+	"shell.packages",
+}
 # Valid inputs that are deliberately not asked by the wizard.
 EXTERNAL_GRAINS = {"devel.git.config", "packages.override"}
 
@@ -162,8 +171,8 @@ def load_oobe_definitions(grains_dir: Path):
 
 	for path in files:
 		try:
-			document = json.loads(path.read_text(encoding="utf-8"))
-		except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+			document = loads_json(path.read_text(encoding="utf-8"))
+		except (OSError, UnicodeError, ValueError) as exc:
 			findings.append(
 				Finding(
 					"ERROR", "JSON001", f"{path.name}: cannot load JSON: {exc}"
@@ -282,6 +291,8 @@ def lint(salt_root: Path, grains_dir: Path) -> list[Finding]:
 				)
 
 	for grain, values in sorted(groups.items()):
+		if grain in NON_SELECTABLE_GROUPS:
+			continue
 		definition = definitions.get(grain)
 		if definition is None:
 			findings.append(
@@ -345,6 +356,7 @@ def lint(salt_root: Path, grains_dir: Path) -> list[Finding]:
 
 	findings.extend(_check_desktop(salt_root, groups, categories, definitions))
 	findings.extend(_check_toolchain(toolchains, definitions))
+	findings.extend(_check_utility(salt_root, definitions))
 	return sorted(
 		findings, key=lambda item: (item.severity, item.code, item.message)
 	)
@@ -395,6 +407,37 @@ def _check_desktop(salt_root, groups, categories, definitions):
 			)
 		)
 	return findings
+
+
+def _check_utility(salt_root, definitions):
+	"""Check the explicit utility choices against their selectable states.
+
+	Unlike ordinary state groups, utility/ has an init.sls and a pkgs.sls
+	orchestrator, so its selectable category states are not discovered as a
+	group by discover_groups().
+	"""
+	definition = definitions.get("utility")
+	if definition is None:
+		return []
+	state_dir = salt_root / "utility"
+	if not state_dir.is_dir():
+		return []
+	actual = _values(definition)
+	expected = {
+		path.stem
+		for path in state_dir.glob("*.sls")
+		if path.stem not in {"init", "pkgs"}
+	}
+	if actual == expected:
+		return []
+	return [
+		Finding(
+			"WARNING",
+			"CHOICE003",
+			"'utility' choices differ from the selectable utility states",
+			tuple(sorted(actual ^ expected)),
+		)
+	]
 
 
 def _check_toolchain(toolchains, definitions):
