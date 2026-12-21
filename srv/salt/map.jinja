@@ -60,7 +60,7 @@
    duplicates are dropped. Every group has one, plus these grains that name
    no states. #}
 {% set list_grains = [
-  'devel.toolchain', 'packages.extra', 'packages.exclude', 'utility'
+  'devel.toolchain', 'packages.extra', 'packages.exclude'
 ] %}
 {% set lists = {} %}
 {% for path in groups.keys() | list + list_grains %}

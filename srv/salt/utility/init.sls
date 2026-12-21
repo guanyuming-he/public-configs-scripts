@@ -1,11 +1,6 @@
-{% from 'map.jinja' import is_windows, lists %}
+{% from 'map.jinja' import is_windows %}
 
-{% if lists['utility'] or not is_windows %}
-include:
-{% if lists['utility'] %}
-  - utility.pkgs
-{% endif %}
 {% if not is_windows %}
+include:
   - utility.gpg
-{% endif %}
 {% endif %}
