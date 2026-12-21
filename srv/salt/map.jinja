@@ -9,6 +9,7 @@
    Silently ignoring one would drop packages, so they are an error. #}
 {% set renamed_grains = {
   'desktop_apps': 'desktop.apps',
+  'editor': 'edit.pkgs',
   'desktop_flavor': 'desktop.flavor',
   'toolchain': 'devel.toolchain',
   'git_name': 'devel.git.name',
@@ -31,7 +32,7 @@
 
      devel/languages/python.sls   is included when the grain devel.languages
                                   holds `python`
-     editor/vim.sls               is included when the grain editor holds `vim`
+     edit/pkgs/vim.sls             is selected when edit.pkgs holds `vim`
 
    A directory with an init.sls is a module (config states) and selects
    nothing. Only the top two levels count, and files/ directories are ignored.
@@ -332,7 +333,7 @@
   'utility_scripting': ['python_pip', 'python_venv'],
   'utility_network': ['curl', 'nmap', 'socat', 'tcpdump', 'wget', 'dnsutils', 'openssh_client'],
   'utility_system': ['coreutils', 'lsof', 'nvme_cli', 'pciutils', 'smartmontools', 'usbutils', 'sysinternals'],
-  'utility_security': ['ca_certificates', 'gnupg'],
+  'utility_security': ['ca_certificates'],
   'utility_math': ['bc'],
   'utility_search': ['ripgrep', 'fd', 'fzf', 'bat', 'jq'],
   'utility_monitor': ['htop', 'btop', 'iotop', 'ncdu', 'windirstat'],

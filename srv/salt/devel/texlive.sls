@@ -5,7 +5,7 @@
 # gpg: the public key for TeXLive. devel.roles.texlive: curl and perl.
 include:
   - devel.roles.texlive
-  - gpg
+  - utility.gpg
 
 tl_working_dir:
   file.recurse:
@@ -28,4 +28,4 @@ install_tl:
   - require:
     - file: tl_working_dir
     - sls: devel.roles.texlive
-    - sls: gpg
+    - sls: utility.gpg

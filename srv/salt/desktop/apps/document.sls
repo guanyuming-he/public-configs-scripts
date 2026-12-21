@@ -2,7 +2,7 @@
 
 {% if is_windows %}
 include:
-  - windows
+  - windows.bootstrap
 {% endif %}
 
 {{ install_pkgs('desktop_app_document_pkgs', 'desktop_document') }}

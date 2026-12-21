@@ -3,6 +3,6 @@
 {% if lists['desktop.apps'] %}
 include:
 {% for app in lists['desktop.apps'] %}
-  - desktop_apps.{{ app }}
+  - desktop.apps.{{ app }}
 {% endfor %}
 {% endif %}

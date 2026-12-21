@@ -27,8 +27,8 @@
   },
 } %}
 
-{# The first known entry of the editor grain becomes git's editor. #}
-{% for e in lists['editor'] if e in editor_cmds %}
+{# The first known entry of the edit.pkgs grain becomes git's editor. #}
+{% for e in lists['edit.pkgs'] if e in editor_cmds %}
 {% if loop.first %}{% do git['core'].update({'editor': editor_cmds[e]}) %}{% endif %}
 {% endfor %}
 

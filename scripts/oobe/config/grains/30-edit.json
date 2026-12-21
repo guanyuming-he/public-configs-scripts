@@ -2,7 +2,7 @@
   "title": "Editors",
   "grains": [
     {
-      "name": "editor",
+      "name": "edit.pkgs",
       "type": "multi_choice",
       "prompt": "Which editors do you want configured?"
     }

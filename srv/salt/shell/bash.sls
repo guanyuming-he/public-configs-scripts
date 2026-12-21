@@ -1,4 +1,4 @@
-# The bash.sls configures bash; its package declaration lives in shell/packages/bash.sls.
+# The bash.sls configures bash; its package declaration lives in shell/pkgs/bash.sls.
 # On Windows the same files are used by Git Bash.
 
 {% from "map.jinja" import user, home, is_windows %}
@@ -16,18 +16,30 @@
 
 bash_rc:
   file.managed:
+{% if not is_windows %}
+    - require:
+      - sls: shell.pkgs.bash
+{% endif %}
     - name: {{ (home ~ '/.bashrc') | json }}
     - source: salt://shell/files/.bashrc
 {{- owner('0600') }}
 
 bash_aliases:
   file.managed:
+{% if not is_windows %}
+    - require:
+      - sls: shell.pkgs.bash
+{% endif %}
     - name: {{ (home ~ '/.bash_aliases') | json }}
     - source: salt://shell/files/.bash_aliases
 {{- owner('0600') }}
 
 bash_rc_dir:
   file.recurse:
+{% if not is_windows %}
+    - require:
+      - sls: shell.pkgs.bash
+{% endif %}
     - name: {{ (home ~ '/.bashrc.d') | json }}
     - source: salt://shell/files/.bashrc.d
 {%- if not is_windows %}

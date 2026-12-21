@@ -8,6 +8,8 @@
 {% if is_windows %}
 pwsh_profile:
   file.managed:
+    - require:
+      - sls: utility.shell
     - name: {{ (pwsh_dir ~ '\\profile.ps1') | json }}
     - source: salt://shell/files/pwsh/profile.ps1
     - makedirs: True
@@ -15,6 +17,8 @@ pwsh_profile:
 
 pwsh_profile_dir:
   file.recurse:
+    - require:
+      - sls: utility.shell
     - name: {{ (pwsh_dir ~ '\\profile.d') | json }}
     - source: salt://shell/files/pwsh/profile.d
     - makedirs: True

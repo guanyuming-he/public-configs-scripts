@@ -8,13 +8,15 @@ include:
 {% if is_windows %}
   - windows
 {% endif %}
-  - editor.nvim
+  - edit.pkgs.nvim
 
 {% if not is_windows %}
 
 nvim_dir:
   file.recurse:
     - name: {{home}}/.config/nvim
+    - require:
+      - sls: edit.pkgs.nvim
     - source: salt://edit/files/nvim
     - user: {{user}}
     - group: {{user}}

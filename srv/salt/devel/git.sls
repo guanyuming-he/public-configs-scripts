@@ -1,4 +1,4 @@
-# The git.sls configures git; its package declaration lives in devel/packages/git.sls.
+# The git.sls configures git; its package declaration lives in devel/pkgs/git.sls.
 # Salt owns ~/.config/git/config and ~/.config/git/ignore. ~/.gitconfig is
 # yours: it wins over Salt's file and receives `git config --global` changes.
 
@@ -32,6 +32,8 @@ git_config_dir:
   file.directory:
     - name: {{ (home ~ '/.config/git') | json }}
     - makedirs: True
+    - require:
+      - sls: devel.pkgs.git
 {%- if not is_windows %}
     - user: {{ user }}
     - group: {{ user }}
@@ -62,6 +64,8 @@ git_config_personal:
   file.managed:
     - name: {{ (home ~ '/.gitconfig') | json }}
     - replace: False
+    - require:
+      - sls: devel.pkgs.git
 {%- if not is_windows %}
     - user: {{ user }}
     - group: {{ user }}
@@ -79,6 +83,8 @@ git_ignore:
 git_repos_dir:
   file.directory:
     - name: {{ (home ~ '/Documents/git_repos') | json }}
+    - require:
+      - sls: devel.pkgs.git
     - user: {{ user }}
     - group: {{ user }}
     - mode: 755

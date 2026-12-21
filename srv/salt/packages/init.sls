@@ -1,6 +1,6 @@
-# Every package state, so that all packages are in place before any state
-# that configures them runs: the fixed ones, then the ones the grains select
-# (selected_states in map.jinja: devel.languages, utility, editor, ...).
+# Collect package states in one phase: the fixed ones, then the ones selected
+# by the grains (selected_states in map.jinja). Include order is not a
+# dependency; configuration states must require the package SLSs they need.
 
 {% from 'map.jinja' import is_windows, desktop, lists, selected_states %}
 
@@ -9,13 +9,13 @@ include:
 {% if lists['packages.extra'] %}
   - packages.extra
 {% endif %}
-  - packages.git
+  - devel.pkgs.git
 {% if not is_windows %}
-  - packages.bash
-  - packages.gpg
+  - shell.pkgs.bash
+  - utility.gpg.pkgs
 {% endif %}
 {% if desktop != '' %}
-  - packages.desktop
+  - desktop.pkgs.basic
 {% endif %}
 {% for state in selected_states %}
   - {{ state }}
