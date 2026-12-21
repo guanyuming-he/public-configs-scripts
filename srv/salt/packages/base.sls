@@ -2,7 +2,7 @@
 
 include:
   - packages.essential
-{% if lists['pkg_extra'] %}
+{% if lists['packages.extra'] %}
   - packages.extra
 {% endif %}
   - devel.packages.git

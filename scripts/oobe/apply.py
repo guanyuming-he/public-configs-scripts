@@ -98,6 +98,36 @@ def install_file(data):
 	return True
 
 
+def temporary_config(data):
+	"""Build an isolated Salt config containing the proposed grains file.
+
+	The normal minion config and minion.d snippets are copied so test mode
+	uses the same settings, while the candidate grains never touch /etc/salt.
+	The caller must keep the returned TemporaryDirectory alive until Salt exits.
+	"""
+	temporary = tempfile.TemporaryDirectory(prefix="oobe-salt-config-")
+	config_dir = Path(temporary.name)
+	main_config = Path("/etc/salt/minion")
+	config_snippets = Path("/etc/salt/minion.d")
+	if main_config.is_file():
+		shutil.copy2(main_config, config_dir / "minion")
+	if config_snippets.is_dir():
+		shutil.copytree(
+			config_snippets,
+			config_dir / "minion.d",
+			symlinks=True,
+			dirs_exist_ok=True,
+		)
+	else:
+		(config_dir / "minion.d").mkdir()
+	candidate = config_dir / "minion.d" / GRAINS_FILE.name
+	if candidate.exists() or candidate.is_symlink():
+		candidate.unlink()
+	candidate.write_text(data, encoding="utf-8")
+	os.chmod(candidate, 0o600)
+	return temporary
+
+
 def main():
 	parser = argparse.ArgumentParser(
 		description=__doc__,
@@ -106,7 +136,9 @@ def main():
 	parser.add_argument(
 		"--dry-run",
 		action="store_true",
-		help="apply Salt states with test=True",
+		help=(
+			"test Salt states using the proposed grains without installing them"
+		),
 	)
 	parser.add_argument(
 		"file", nargs="?", help="grains JSON file (default: stdin)"
@@ -128,18 +160,41 @@ def main():
 	except (OSError, UnicodeError, ValueError) as exc:
 		die(f"invalid grains document: {exc}")
 
+	salt_call = shutil.which("salt-call")
+	if salt_call is None:
+		die(
+			"salt-call not found; install Salt first (see the Salt installation guide) and re-run"
+		)
+
 	term = Terminal()
-	what = "a test-mode run of the states" if args.dry_run else "the states"
-	term.say(f"This document will be installed to {GRAINS_FILE}:\n")
+	if args.dry_run:
+		term.say(
+			"This document will be used for a test run, but will not be "
+			"installed.\n"
+		)
+	else:
+		term.say(f"This document will be installed to {GRAINS_FILE}:\n")
 	term.say(content)
+	what = "a test-mode run of the states" if args.dry_run else "the states"
 	try:
 		answer = term.read(
-			f"\nInstall it and apply {what} with salt-call? [y/N] "
+			f"\nProceed with {what} using salt-call? [y/N] "
 		)
 	except EOFError:
 		answer = ""
 	if answer.lower() not in ("y", "yes"):
 		die("aborted; nothing was changed")
+
+	command = [salt_call, "--local", "--retcode-passthrough"]
+	if args.dry_run:
+		try:
+			with temporary_config(content) as config_dir:
+				command.extend(["-c", config_dir, "state.apply", "test=True"])
+				term.say("The proposed grains are available to this test run only.")
+				term.say("$ " + shlex.join(map(str, command)))
+				return subprocess.run(command).returncode
+		except OSError as exc:
+			die(f"could not prepare temporary Salt configuration: {exc}")
 
 	try:
 		changed = install_file(content)
@@ -149,15 +204,7 @@ def main():
 		f"{GRAINS_FILE} "
 		+ ("installed." if changed else "already up to date.")
 	)
-
-	salt_call = shutil.which("salt-call")
-	if salt_call is None:
-		die(
-			"salt-call not found; install Salt first (see the Salt installation guide) and re-run"
-		)
-	command = [salt_call, "--local", "--retcode-passthrough", "state.apply"]
-	if args.dry_run:
-		command.append("test=True")
+	command.append("state.apply")
 	term.say("$ " + shlex.join(command))
 	return subprocess.run(command).returncode
 

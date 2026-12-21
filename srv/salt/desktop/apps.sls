@@ -1,8 +1,8 @@
 {% from 'map.jinja' import lists %}
 
-{% if lists['desktop_apps'] %}
+{% if lists['desktop.apps'] %}
 include:
-{% for app in lists['desktop_apps'] %}
+{% for app in lists['desktop.apps'] %}
   - desktop_apps.{{ app }}
 {% endfor %}
 {% endif %}
