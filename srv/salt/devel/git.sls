@@ -1,8 +1,8 @@
-# The git.sls installs git and configures it.
+# The git.sls configures git; its package declaration lives in devel/packages/git.sls.
 # Salt owns ~/.config/git/config and ~/.config/git/ignore. ~/.gitconfig is
 # yours: it wins over Salt's file and receives `git config --global` changes.
 
-{% from "map.jinja" import user, home, install_pkgs, is_windows %}
+{% from "map.jinja" import user, home, is_windows %}
 {% from "devel/map.jinja" import git %}
 
 {# Windows has no POSIX owner or mode. #}
@@ -14,12 +14,6 @@
 {%- endif %}
 {%- endmacro %}
 
-{% if is_windows %}
-include:
-  - windows.bootstrap
-{% endif %}
-
-{{ install_pkgs('devel_git_pkgs', 'devel_git') }}
 
 {# Built here and written with file.decode: templated files and `contents`
    get CRLF line endings on Windows, decoded bytes do not. #}

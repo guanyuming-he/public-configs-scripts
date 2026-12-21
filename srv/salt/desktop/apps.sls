@@ -1,13 +1,8 @@
-# Optional application groups: each desktop_apps value installs the
-# desktop_<value> category from map.jinja.
+{% from 'map.jinja' import lists %}
 
-{% from 'map.jinja' import install_pkgs, is_windows, lists, resolved %}
-
-{% if is_windows %}
+{% if lists['desktop_apps'] %}
 include:
-  - windows.bootstrap
-{% endif %}
-
-{% for app in lists['desktop_apps'] if app != 'basic' and 'desktop_' ~ app in resolved %}
-{{ install_pkgs('desktop_' ~ app ~ '_apps', 'desktop_' ~ app) }}
+{% for app in lists['desktop_apps'] %}
+  - desktop_apps.{{ app }}
 {% endfor %}
+{% endif %}

@@ -1,32 +1,24 @@
+# Configuration of the development tools. Their packages are in
+# devel/languages/, devel/roles/ and devel/categories/, selected by the
+# devel.* grains (see packages/init.sls).
+
 {% from 'map.jinja' import is_windows, lists %}
-{% from 'devel/map.jinja' import unsupported_on_windows %}
-{% set roles = lists['devel'] %}
+{% from 'devel/map.jinja' import role_configs %}
+{% set configured = role_configs | select('in', lists['devel.roles']) | list %}
 
 include:
-  - devel.pkgs
   - devel.git
-
-{% if 'python' in roles %}
+{% if 'python' in lists['devel.languages'] %}
   - devel.python
 {% endif %}
-
 {% if not is_windows %}
-{% for role in roles %}
-{% if role in unsupported_on_windows %}
-  - devel.{{role}}
-{% endif %}
+{% for role in configured %}
+  - devel.{{ role }}
 {% endfor %}
 {% endif %}
 
-{# These are not ported to Windows yet. #}
-{% set unported = [] %}
-{% if is_windows %}
-{% for role in unsupported_on_windows %}
-{% if role in roles %}{% do unported.append(role) %}{% endif %}
-{% endfor %}
-{% endif %}
-{% if unported %}
+{% if is_windows and configured %}
 devel_unported_roles:
   test.show_notification:
-    - text: {{ ('Skipped on Windows (not ported yet): ' ~ unported | join(', ')) | json }}
+    - text: {{ ('Skipped on Windows (not ported yet): ' ~ configured | join(', ')) | json }}
 {% endif %}

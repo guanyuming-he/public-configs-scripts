@@ -9,7 +9,7 @@ devel_python_venvs_unported:
     - text: 'WARNING: Python venvs are not ported to Windows yet, skipped'
 {% else %}
 include:
-  - devel.pkgs
+  - devel.languages.python
 
 {# virtualenv.managed needs the virtualenv program on Salt 3007 and older. #}
 {{ install_pkgs('devel_python_venv_pkgs', 'devel_python_venv') }}
@@ -26,9 +26,9 @@ include:
   virtualenv.managed:
     - requirements: salt://{{ requirements_dir }}/{{ envname }}-requirements.txt
     - python: python3
-    - user: {{user}}
+    - user: {{ user }}
     - require:
-      - sls: devel.pkgs
+      - sls: devel.languages.python
       - devel_python_venv_pkgs
 {% endfor %}
 {% endif %}
