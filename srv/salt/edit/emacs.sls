@@ -1,10 +1,9 @@
 # Installs emacs. No configuration is managed yet.
 
-{% from 'map.jinja' import install_pkgs, is_windows %}
+{% from 'map.jinja' import is_windows %}
 
-{% if is_windows %}
 include:
-  - windows.bootstrap
+{% if is_windows %}
+  - windows
 {% endif %}
-
-{{ install_pkgs('emacs_pkgs', 'edit_emacs') }}
+  - editor.emacs

@@ -1,10 +1,8 @@
-{% from 'map.jinja' import install_pkgs, is_windows, lists %}
+{% from 'map.jinja' import lists %}
 
-{% if is_windows %}
+{% if lists['utility'] %}
 include:
-  - windows.bootstrap
-{% endif %}
-
 {% for category in lists['utility'] %}
-{{ install_pkgs('utility_' ~ category, 'utility_' ~ category) }}
+  - utility.{{ category }}
 {% endfor %}
+{% endif %}

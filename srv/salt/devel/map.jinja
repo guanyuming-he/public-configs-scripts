@@ -2,8 +2,9 @@
 
 {% from 'map.jinja' import lists %}
 
-{# Roles that have no Windows support yet. #}
-{% set unsupported_on_windows = ['texlive', 'spack'] %}
+{# Roles with a configuration state, devel/<role>.sls. None of them is ported
+   to Windows yet, so there such a role is skipped completely. #}
+{% set role_configs = ['texlive', 'spack'] %}
 
 {% set editor_cmds = {'nvim': 'nvim', 'vim': 'vim', 'emacs': 'emacs'} %}
 
@@ -32,12 +33,14 @@
 {% endfor %}
 
 {% set user_section = {} %}
-{% if grains.get('git_name') %}{% do user_section.update({'name': grains['git_name']}) %}{% endif %}
-{% if grains.get('git_email') %}{% do user_section.update({'email': grains['git_email']}) %}{% endif %}
+{% set git_name = salt['grains.get']('devel.git.name', '', delimiter='.') %}
+{% set git_email = salt['grains.get']('devel.git.email', '', delimiter='.') %}
+{% if git_name %}{% do user_section.update({'name': git_name}) %}{% endif %}
+{% if git_email %}{% do user_section.update({'email': git_email}) %}{% endif %}
 {% if user_section %}{% do git.update({'user': user_section}) %}{% endif %}
 
-{# Grain git_config: {section: {key: value}} adds or changes settings. #}
-{% for section, values in (grains.get('git_config') or {}).items() %}
+{# Grain devel.git.config: {section: {key: value}} adds or changes settings. #}
+{% for section, values in (salt['grains.get']('devel.git.config', {}, delimiter='.') or {}).items() %}
 {% if section not in git %}{% do git.update({section: {}}) %}{% endif %}
 {% do git[section].update(values) %}
 {% endfor %}

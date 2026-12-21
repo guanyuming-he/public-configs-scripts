@@ -1,8 +1,7 @@
-# The bash.sls installs bash packages and configures bash.
+# The bash.sls configures bash; its package declaration lives in shell/packages/bash.sls.
 # On Windows the same files are used by Git Bash.
 
 {% from "map.jinja" import user, home, is_windows %}
-{% from "map.jinja" import install_pkgs %}
 
 {# Windows has no POSIX owner or mode. Source files are copied without
    templating, so Salt does not convert their line endings. #}
@@ -14,12 +13,6 @@
 {%- endif %}
 {%- endmacro %}
 
-{% if is_windows %}
-include:
-  - windows.bootstrap
-{% endif %}
-
-{{ install_pkgs('bash_pkg', 'shell_bash') }}
 
 bash_rc:
   file.managed:

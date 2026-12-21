@@ -1,9 +1,7 @@
-{% from "map.jinja" import user, home, install_pkgs, desktop_flavor %}
+{% from "map.jinja" import user, home %}
 
 include:
   - desktop.configurator
-
-{{ install_pkgs('xfce_pkgs', 'xfce_' ~ desktop_flavor) }}
 
 
 xfce_launch_or_focus_script:

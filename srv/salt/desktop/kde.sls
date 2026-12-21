@@ -1,9 +1,7 @@
-{% from "map.jinja" import user, home, install_pkgs, desktop_flavor %}
+{% from "map.jinja" import user, home %}
 
 include:
   - desktop.configurator
-
-{{ install_pkgs('kde_pkgs', 'kde_' ~ desktop_flavor) }}
 
 setup_kde:
   cmd.run:

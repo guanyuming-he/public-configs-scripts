@@ -2,28 +2,125 @@
 
 {% set os_fam = grains.os_family %}
 {% set is_windows = os_fam == 'Windows' %}
-{# Windows always has a desktop: the desktop app categories are installed there. #}
-{% set desktop = 'windows' if is_windows else (grains.get('desktop') or '') | lower %}
+{# preview.py sets this flag so rendering avoids user.info, file.find and cmd.run. #}
+{% set preview = grains.get('oobe_preview', false) %}
 
-{# List grains accept a string or a list, and duplicates are dropped. #}
+{# Grains that selected states before the grain tree followed the state tree.
+   Silently ignoring one would drop packages, so they are an error. #}
+{% set renamed_grains = {
+  'desktop_apps': 'desktop.apps',
+  'desktop_flavor': 'desktop.flavor',
+  'toolchain': 'devel.toolchain',
+  'git_name': 'devel.git.name',
+  'git_email': 'devel.git.email',
+  'git_config': 'devel.git.config',
+  'pkg_extra': 'packages.extra',
+  'pkg_exclude': 'packages.exclude',
+  'pkg_override': 'packages.override',
+} %}
+{% for old, new in renamed_grains.items() if old in grains %}
+{% do raise("Grain '" ~ old ~ "' was renamed to '" ~ new ~ "'") %}
+{% endfor %}
+{% if grains.get('desktop') is string %}
+{% do raise("Grain 'desktop' is now a mapping: use desktop.environment, desktop.flavor and desktop.apps") %}
+{% endif %}
+
+{# The grain tree follows the state tree. A directory under the Salt root that
+   holds .sls files but no init.sls is a group of states, and the grain with
+   the same dotted path selects among them:
+
+     devel/languages/python.sls   is included when the grain devel.languages
+                                  holds `python`
+     editor/vim.sls               is included when the grain editor holds `vim`
+
+   A directory with an init.sls is a module (config states) and selects
+   nothing. Only the top two levels count, and files/ directories are ignored.
+   groups: 'devel.languages' -> ['c++', 'fortran', ...]
+   scripts/oobe/common.py (discover_groups) applies the same rule; keep the
+   two in step. #}
+{% set dir_files = {} %}
+{% for path in salt['cp.list_master']() %}
+{% set parts = path.split('/') %}
+{% if parts | length in [2, 3] and parts[-1].endswith('.sls') and 'files' not in parts %}
+{% set key = parts[:-1] | join('.') %}
+{% if key not in dir_files %}{% do dir_files.update({key: []}) %}{% endif %}
+{% do dir_files[key].append(parts[-1][:-4]) %}
+{% endif %}
+{% endfor %}
+{% set groups = {} %}
+{% for key, leaves in dir_files.items() if 'init' not in leaves %}
+{% do groups.update({key: leaves | sort}) %}
+{% endfor %}
+{% if 'devel.languages' not in groups %}
+{% do raise('Cannot find the state groups (devel/languages/*.sls) under the Salt root') %}
+{% endif %}
+
+{# lists[grain path] -> the values of a list grain; a string means one item and
+   duplicates are dropped. Every group has one, plus these grains that name
+   no states. #}
+{% set list_grains = ['devel.toolchain', 'packages.extra', 'packages.exclude'] %}
 {% set lists = {} %}
-{% for key in ['devel', 'devel_categories', 'desktop_apps', 'utility', 'editor',
-               'toolchain', 'pkg_extra', 'pkg_exclude'] %}
-{% set value = grains.get(key) or [] %}
-{% do lists.update({key: ([value] if value is string else value) | unique | list}) %}
+{% for path in groups.keys() | list + list_grains %}
+{% set value = salt['grains.get'](path, [], delimiter='.') or [] %}
+{% set value = [value] if value is string else value %}
+{% if value is mapping or value is not iterable or value | reject('string') | list %}
+{% do raise("Grain '" ~ path ~ "' must be a string or a list of strings") %}
+{% endif %}
+{% do lists.update({path: value | unique | list}) %}
 {% endfor %}
 
-{% set user = grains.get('main_user') %}
-{% if not user %}
-{% do raise('Missing grain: main_user') %}
+{# The states selected by the group grains. Unknown values have no state: they
+   are reported by bootstrap.sls (grain_warnings, below) and skipped. #}
+{% set selected_states = [] %}
+{% set grain_warnings = [] %}
+{% for path, leaves in groups.items() | sort %}
+{% for value in lists[path] %}
+{% if value in leaves %}
+{% do selected_states.append(path ~ '.' ~ value) %}
+{% else %}
+{% do grain_warnings.append(path ~ ': ' ~ value) %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+
+{# Windows always has a desktop: the desktop app groups install there. #}
+{% set desktop_environment = lists['desktop.environment'] %}
+{% if desktop_environment | length > 1 %}
+{% do raise("Grain 'desktop.environment' takes one value, not " ~ desktop_environment | join(', ')) %}
+{% endif %}
+{% set desktop = 'windows' if is_windows else (desktop_environment[0] if desktop_environment else '') %}
+{% set desktop_flavor = salt['grains.get']('desktop.flavor', 'standard', delimiter='.') or 'standard' %}
+{% if desktop_flavor not in ['minimal', 'standard', 'full'] %}
+{% do raise("Unknown value '" ~ desktop_flavor ~ "' in grain desktop.flavor (known: minimal, standard, full)") %}
 {% endif %}
 
+{% set user = grains.get('main_user') %}
+{% if not preview and not user %}
+{% do raise('Missing grain: main_user') %}
+{% endif %}
+{% if preview %}
+{% set home = '' %}
+{% else %}
 {% set user_info = salt['user.info'](user) %}
-{% if not is_windows and not user_info.get('home') %}
+{% if not user_info %}
 {% do raise("Grain main_user: user '" ~ user ~ "' does not exist") %}
 {% endif %}
-{# Only the Windows value is tolerant: file states are not ported there yet. #}
-{% set home = (user_info.get('home') or user_info.get('profile') or '') if is_windows else user_info['home'] %}
+{% if is_windows %}
+{# user.info gives the SID as uid. Its home and profile fields are the
+   account's optional home folder and roaming profile, normally empty; the
+   profile directory itself is recorded under the SID in the registry. #}
+{% set profile = salt['reg.read_value']('HKLM', 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\' ~ user_info.get('uid'), 'ProfileImagePath') %}
+{% set home = ((profile.get('vdata') if profile.get('success') else '') or user_info.get('profile') or user_info.get('home') or '') | replace('%SystemDrive%', salt['environ.get']('SystemDrive', 'C:')) %}
+{% if not home or '%' in home %}
+{% do raise("Grain main_user: cannot find the profile directory of user '" ~ user ~ "'; has the account logged in once?") %}
+{% endif %}
+{% else %}
+{% if not user_info.get('home') %}
+{% do raise("Grain main_user: user '" ~ user ~ "' has no home directory") %}
+{% endif %}
+{% set home = user_info['home'] %}
+{% endif %}
+{% endif %}
 
 {# Debian: the llvm entries at the end of its block were added for the
    `toolchain` grain; everything above them is unchanged. #}
@@ -183,9 +280,9 @@
 {% do raise('No package map for os_family ' ~ os_fam) %}
 {% endif %}
 
-{# Grain pkg_override: {os_family: {logical name: value}}, same value forms as
+{# Grain packages.override: {os_family: {logical name: value}}, same value forms as
    the maps. It changes an entry or defines a new logical name. #}
-{% set overrides = grains.get('pkg_override') or {} %}
+{% set overrides = salt['grains.get']('packages.override', {}, delimiter='.') or {} %}
 {% do pkg_map[os_fam].update(overrides.get(os_fam, {})) %}
 {% set pkg = pkg_map[os_fam] %}
 
@@ -208,7 +305,7 @@
    OSes. What a name means on this OS is decided by pkg_map above.
    devel_build, devel_debug, devel_c++ and devel_fortran also receive the
    packages of the selected toolchain(s), see toolchain_defs below.
-   The desktop_flavor grain picks <desktop>_<flavor>; XFCE has nothing above
+   The desktop.flavor grain picks <desktop>_<flavor>; XFCE has nothing above
    standard, so its full equals standard. #}
 {% set categories = {
   'essential': ['bash', 'make', 'gcc', 'python_jsonschema'],
@@ -272,11 +369,11 @@
   'edit_emacs': ['emacs'],
 
   'gpg': ['gnupg'],
-  'extra': lists['pkg_extra'],
+  'extra': lists['packages.extra'],
 } %}
 {% do categories.update(windows_category_overrides if is_windows else {}) %}
 
-{# Toolchains selectable with the `toolchain` grain (a string or a list; any of
+{# Toolchains selectable with the `devel.toolchain` grain (a string or a list; any of
    gnu, llvm, msvc). Each maps a devel category to the logical names it needs.
    Unset, the default is gnu on Linux (the same packages as before the grain
    existed) and msvc on Windows. A toolchain that does not exist on this OS is
@@ -290,11 +387,11 @@
   'devel_build': 'build', 'devel_debug': 'debug', 'devel_c++': 'c++', 'devel_fortran': 'fortran',
 } %}
 
-{% set tc_selected = lists['toolchain'] or (['msvc'] if is_windows else ['gnu']) %}
+{% set tc_selected = lists['devel.toolchain'] or (['msvc'] if is_windows else ['gnu']) %}
 {% set toolchain = [] %}
 {% for t in tc_selected %}
 {% if t not in toolchain_defs %}
-{% do raise("Unknown value '" ~ t ~ "' in grain toolchain (known: " ~ toolchain_defs.keys() | join(', ') ~ ')') %}
+{% do raise("Unknown value '" ~ t ~ "' in grain devel.toolchain (known: " ~ toolchain_defs.keys() | join(', ') ~ ')') %}
 {% endif %}
 {% set available = namespace(yes=false) %}
 {% for n in toolchain_defs[t]['build'] %}
@@ -303,13 +400,13 @@
 {% if available.yes and t not in toolchain %}{% do toolchain.append(t) %}{% endif %}
 {% endfor %}
 {% if not toolchain %}
-{% do raise('None of the toolchains in grain toolchain (' ~ tc_selected | join(', ') ~ ') is available on ' ~ os_fam) %}
+{% do raise('None of the toolchains in grain devel.toolchain (' ~ tc_selected | join(', ') ~ ') is available on ' ~ os_fam) %}
 {% endif %}
 
 {# Resolve every category for this OS.
      resolved[category] -> [{'name': ..., 'version': ..., 'opts': ...}, ...]
      skipped[category]  -> logical names deliberately unavailable here (None)
-   Names in grain pkg_exclude are left out. A package listed
+   Names in grain packages.exclude are left out. A package listed
    twice is installed once; two different pins for one package are an error. #}
 {% set resolved = {} %}
 {% set skipped = {} %}
@@ -328,7 +425,7 @@
 {% if n not in all_names %}
 {% do raise("Unknown package '" ~ n ~ "' in category " ~ cat) %}
 {% endif %}
-{% if n not in lists['pkg_exclude'] %}
+{% if n not in lists['packages.exclude'] %}
 {% if n not in pkg or pkg[n] is none %}
 {% if n not in skip %}{% do skip.append(n) %}{% endif %}
 {% else %}
@@ -355,42 +452,17 @@
 {% do skipped.update({cat: skip}) %}
 {% endfor %}
 
-{# Backwards compatible view: category -> list of package names for this OS.
-   States that have not been converted to install_pkgs can keep using it on
-   Linux. #}
-{% set pkgs = {} %}
-{% for cat, ents in resolved.items() %}
-{% do pkgs.update({cat: ents | map(attribute='name') | list}) %}
+{# Grain values nothing would act on: the group values collected above, and
+   unknown names in packages.exclude. bootstrap.sls reports them. #}
+{% for n in lists['packages.exclude'] %}
+{% if n not in all_names %}{% do grain_warnings.append('packages.exclude: ' ~ n) %}{% endif %}
 {% endfor %}
-
-{# Grain values nothing would act on. bootstrap.sls reports them. #}
-{% set role_states = ['python', 'texlive', 'spack'] %}
-{% set grain_warnings = [] %}
-{% for app in lists['desktop_apps'] %}
-{% if 'desktop_' ~ app not in categories %}{% do grain_warnings.append('desktop_apps: ' ~ app) %}{% endif %}
-{% endfor %}
-{% for role in lists['devel'] %}
-{% if 'devel_' ~ role not in categories and role not in role_states %}{% do grain_warnings.append('devel: ' ~ role) %}{% endif %}
-{% endfor %}
-{% for e in lists['editor'] %}
-{% if 'edit_' ~ e not in categories %}{% do grain_warnings.append('editor: ' ~ e) %}{% endif %}
-{% endfor %}
-{% for n in lists['pkg_exclude'] %}
-{% if n not in all_names %}{% do grain_warnings.append('pkg_exclude: ' ~ n) %}{% endif %}
-{% endfor %}
-{% if not is_windows and desktop not in ['', 'xfce', 'kde'] %}
-{% do grain_warnings.append('desktop: ' ~ desktop) %}
-{% endif %}
-
-{% set desktop_flavor = grains.get('desktop_flavor') or 'standard' %}
-{% if desktop_flavor not in ['minimal', 'standard', 'full'] %}
-{% do raise("Unknown value '" ~ desktop_flavor ~ "' in grain desktop_flavor (known: minimal, standard, full)") %}
-{% endif %}
 
 {# One missing name makes apt fail a whole pkg.installed state, so names
    without an install candidate are dropped beforehand. Without downloaded
    package lists nothing can be judged, so nothing is filtered. #}
-{% set apt_lists = os_fam == 'Debian' and salt['file.find']('/var/lib/apt/lists', type='f', name='*_Packages*') %}
+{# Never query the host package cache while producing an OOBE preview. #}
+{% set apt_lists = not preview and os_fam == 'Debian' and salt['file.find']('/var/lib/apt/lists', type='f', name='*_Packages*') %}
 
 {#
   install_pkgs(state_id, category, unless=none)

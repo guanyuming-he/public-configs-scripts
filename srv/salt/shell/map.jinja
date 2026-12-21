@@ -1,44 +1,7 @@
 {# Data for the shell states. #}
 
-{% from 'map.jinja' import home, lists, is_windows %}
+{% from 'map.jinja' import home %}
 
 {# PowerShell 7 profile directory. Set the windows_documents grain if Documents
    is redirected, e.g. to OneDrive. #}
 {% set pwsh_dir = (grains.get('windows_documents') or home ~ '\\Documents') ~ '\\PowerShell' %}
-
-{% set editor_cmds = {'nvim': 'nvim', 'vim': 'vim', 'emacs': 'emacs'} %}
-
-{# Written to ~/.config/git/config. ~/.gitconfig overrides it. #}
-{% set git = {
-  'core': {'autocrlf': 'input', 'eol': 'lf'},
-  'init': {'defaultBranch': 'main'},
-  'pull': {'ff': 'only'},
-  'fetch': {'prune': true},
-  'push': {'autoSetupRemote': true},
-  'merge': {'conflictStyle': 'zdiff3'},
-  'diff': {'algorithm': 'histogram'},
-  'rebase': {'autoStash': true},
-  'rerere': {'enabled': true},
-  'alias': {
-    'st': 'status -sb',
-    'co': 'checkout',
-    'br': 'branch',
-    'lg': 'log --oneline --graph --decorate',
-  },
-} %}
-
-{# The first known entry of the editor grain becomes git's editor. #}
-{% for e in lists['editor'] if e in editor_cmds %}
-{% if loop.first %}{% do git['core'].update({'editor': editor_cmds[e]}) %}{% endif %}
-{% endfor %}
-
-{% set user_section = {} %}
-{% if grains.get('git_name') %}{% do user_section.update({'name': grains['git_name']}) %}{% endif %}
-{% if grains.get('git_email') %}{% do user_section.update({'email': grains['git_email']}) %}{% endif %}
-{% if user_section %}{% do git.update({'user': user_section}) %}{% endif %}
-
-{# Grain git_config: {section: {key: value}} adds or changes settings. #}
-{% for section, values in (grains.get('git_config') or {}).items() %}
-{% if section not in git %}{% do git.update({section: {}}) %}{% endif %}
-{% do git[section].update(values) %}
-{% endfor %}

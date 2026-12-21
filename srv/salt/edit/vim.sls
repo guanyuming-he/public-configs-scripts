@@ -1,15 +1,14 @@
 # The vim.sls installs vim packages and configures vim.
 
 {% from "map.jinja" import user, home %}
-{% from "map.jinja" import install_pkgs, is_windows %}
+{% from "map.jinja" import is_windows %}
 
 include:
   - devel.git
 {% if is_windows %}
-  - windows.bootstrap
+  - windows
 {% endif %}
-
-{{ install_pkgs('vim_pkgs', 'edit_vim') }}
+  - editor.vim
 
 {% if not is_windows %}
 
