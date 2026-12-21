@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 MAX_DOCUMENT_BYTES = 64 * 1024
 _GRAIN_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
@@ -35,8 +36,38 @@ def loads_json(data):
 	)
 
 
+def discover_groups(salt_root):
+	"""Return {grain path: [value, ...]} for the state groups under salt_root.
+
+	The grain tree follows the state tree. A directory that holds .sls files
+	but no init.sls is a group of states, and the grain with the same dotted
+	path selects among them: devel/languages/python.sls is selected by the
+	grain devel.languages holding "python". A directory with an init.sls is a
+	module and selects nothing. Only the top two levels count, and files/
+	directories are ignored. srv/salt/map.jinja applies the same rule; keep
+	the two in step.
+	"""
+	salt_root = Path(salt_root)
+	found = {}
+	for path in sorted(salt_root.rglob("*.sls")):
+		parts = path.relative_to(salt_root).parts
+		if len(parts) in (2, 3) and "files" not in parts:
+			found.setdefault(".".join(parts[:-1]), []).append(path.stem)
+	return {
+		grain: sorted(values)
+		for grain, values in found.items()
+		if "init" not in values
+	}
+
+
 def validate_grains_document(document):
-	"""Validate the narrow data contract accepted by the privileged installer."""
+	"""Validate the narrow data contract accepted by the privileged installer.
+
+	Nested dictionaries are allowed for hierarchical grains such as
+	``devel.languages``. Arbitrary scalar/list leaves remain deliberately
+	restricted; dictionaries are recursively checked rather than accepted as
+	opaque values.
+	"""
 	if not isinstance(document, dict) or set(document) != {"grains"}:
 		raise ValueError(
 			"top level must be an object containing only 'grains'"
@@ -44,22 +75,36 @@ def validate_grains_document(document):
 	grains = document["grains"]
 	if not isinstance(grains, dict):
 		raise ValueError("'grains' must be an object")
-	for name, value in grains.items():
-		if not isinstance(name, str) or not _GRAIN_NAME.fullmatch(name):
-			raise ValueError(f"invalid grain name: {name!r}")
-		if isinstance(value, bool):
-			continue
-		if isinstance(value, str):
-			if not value:
-				raise ValueError(f"{name}: string values must not be empty")
-			continue
-		if isinstance(value, list):
-			if any(not isinstance(item, str) or not item for item in value):
-				raise ValueError(
-					f"{name}: lists must contain non-empty strings only"
-				)
-			if len(set(value)) != len(value):
-				raise ValueError(f"{name}: list contains duplicates")
-			continue
-		raise ValueError(f"{name}: unsupported grain value type")
+	if "oobe_preview" in grains:
+		raise ValueError(
+			"'oobe_preview' is reserved for the temporary preview configuration"
+		)
+
+	def validate_mapping(mapping, prefix=""):
+		for name, value in mapping.items():
+			if not isinstance(name, str) or not _GRAIN_NAME.fullmatch(name):
+				raise ValueError(f"invalid grain name: {prefix + str(name)!r}")
+			path = f"{prefix}{name}"
+			if isinstance(value, dict):
+				validate_mapping(value, path + ".")
+			elif isinstance(value, bool):
+				continue
+			elif isinstance(value, str):
+				if not value:
+					raise ValueError(
+						f"{path}: string values must not be empty"
+					)
+			elif isinstance(value, list):
+				if any(
+					not isinstance(item, str) or not item for item in value
+				):
+					raise ValueError(
+						f"{path}: lists must contain non-empty strings only"
+					)
+				if len(set(value)) != len(value):
+					raise ValueError(f"{path}: list contains duplicates")
+			else:
+				raise ValueError(f"{path}: unsupported grain value type")
+
+	validate_mapping(grains)
 	return grains

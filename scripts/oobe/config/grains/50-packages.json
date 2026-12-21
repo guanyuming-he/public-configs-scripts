@@ -2,14 +2,14 @@
   "title": "Package selection",
   "grains": [
     {
-      "name": "pkg_extra",
+      "name": "packages.extra",
       "type": "string_list",
       "prompt": "Which additional packages do you want installed?",
       "description": "Comma-separated logical package names from the Salt package map. Unlike desktop/development groups, these are individual package names. Unknown names cause Salt configuration to fail.",
       "max_items": 128
     },
     {
-      "name": "pkg_exclude",
+      "name": "packages.exclude",
       "type": "string_list",
       "prompt": "Which packages should be excluded?",
       "description": "Comma-separated logical package names to omit from all package categories. Use names from the Salt package map; unknown names are reported by Salt.",

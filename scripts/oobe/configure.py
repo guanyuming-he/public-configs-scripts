@@ -12,15 +12,18 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
-import textwrap
 from pathlib import Path
 
-from common import loads_json, validate_grains_document
-from preview import PreviewError, Previewer
+from common import discover_groups, loads_json, validate_grains_document
+from lint_grains import check as check_grains
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_DIR = ROOT / "config"
+SALT_ROOT = ROOT.parents[1] / "srv" / "salt"
+# Conditions can ask for the platform the wizard runs on.
+PLATFORM = "windows" if os.name == "nt" else "linux"
 
 
 class DefinitionError(Exception):
@@ -39,7 +42,35 @@ def read_json(path):
 		raise DefinitionError(f"{path}: {exc}") from exc
 
 
-def load_definitions(config_dir):
+def resolve_choices(d, groups, where):
+	"""Fill in the choices of a grain that names a state group.
+
+	Their values are the state files in the group's directory, so a new
+	state file shows up as a new choice without touching the definitions.
+	"""
+	name = d["name"]
+	if name in groups:
+		if d["type"] not in ("choice", "multi_choice"):
+			raise DefinitionError(
+				f"{where}: grain {name!r} names a state group, so it must be "
+				"a choice or multi_choice"
+			)
+		if "choices" in d:
+			raise DefinitionError(
+				f"{where}: grain {name!r} names a state group: its choices "
+				"come from the state files, remove 'choices'"
+			)
+		d["choices"] = [
+			{"label": value, "value": value} for value in groups[name]
+		]
+	elif d["type"] in ("choice", "multi_choice") and "choices" not in d:
+		raise DefinitionError(
+			f"{where}: grain {name!r} needs 'choices': no state group has "
+			"that name"
+		)
+
+
+def load_definitions(config_dir, salt_root=SALT_ROOT):
 	"""Return [(title, [grain definition, ...]), ...] in asking order."""
 	try:
 		from jsonschema import validators
@@ -59,6 +90,7 @@ def load_definitions(config_dir):
 			f"no definition files in {config_dir / 'grains'}"
 		)
 
+	state_groups = discover_groups(salt_root)
 	groups, earlier = [], {}
 	for path in files:
 		document = read_json(path)
@@ -69,6 +101,7 @@ def load_definitions(config_dir):
 			)
 			raise DefinitionError(f"{path.name}: at {where}: {error.message}")
 		for definition in document["grains"]:
+			resolve_choices(definition, state_groups, path.name)
 			check_definition(definition, earlier, path.name)
 			earlier[definition["name"]] = definition
 		groups.append((document["title"], document["grains"]))
@@ -92,6 +125,10 @@ def check_definition(d, earlier, where):
 	def fail(message):
 		return DefinitionError(f"{where}: grain {name!r}: {message}")
 
+	if not re.fullmatch(
+		r"[a-z][a-z0-9_]{0,63}(?:\.[a-z][a-z0-9_]{0,63})*", name
+	):
+		raise fail("name must be a grain path using dot-separated identifiers")
 	if name in earlier:
 		raise fail("duplicate name")
 	if "choices" in d:
@@ -120,6 +157,8 @@ def check_condition(cond, earlier, fail):
 	if "not" in cond:
 		check_condition(cond["not"], earlier, fail)
 		return
+	if "platform" in cond:
+		return
 	ref = cond["grain"]
 	target = earlier.get(ref)
 	if target is None:
@@ -132,9 +171,8 @@ def check_condition(cond, earlier, fail):
 			raise fail(
 				f"'contains' needs a multi_choice or string_list grain, {ref!r} is {kind}"
 			)
-		if (
-			kind == "multi_choice"
-			and cond["contains"] not in choice_values(target)
+		if kind == "multi_choice" and cond["contains"] not in choice_values(
+			target
 		):
 			raise fail(f"{cond['contains']!r} is not a choice of {ref!r}")
 		return
@@ -160,9 +198,12 @@ def evaluate(cond, answers):
 		return any(evaluate(sub, answers) for sub in cond["any"])
 	if "not" in cond:
 		return not evaluate(cond["not"], answers)
+	if "platform" in cond:
+		return cond["platform"] == PLATFORM
 	value = answers.get(cond["grain"])
 	if "is_set" in cond:
-		return (value is not None) == cond["is_set"]
+		# An empty list is an answer, but nothing selected.
+		return (value is not None and value != []) == cond["is_set"]
 	if value is None:
 		return False
 	if "equals" in cond:
@@ -170,22 +211,62 @@ def evaluate(cond, answers):
 	return cond["contains"] in value
 
 
+def windows_profile(name):
+	"""Profile directory of a Windows account, or None.
+
+	The profile list in the registry is where Windows itself records them.
+	An account is found by the name of its profile folder, which is the
+	account name, plus a suffix such as .000 or .DOMAIN when the name was
+	taken before.
+	"""
+	import getpass
+	import winreg
+
+	if name.casefold() == getpass.getuser().casefold():
+		profile = os.environ.get("USERPROFILE")
+		if profile:
+			return profile
+	wanted = name.casefold()
+	key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList"
+	try:
+		with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as profiles:
+			for index in range(winreg.QueryInfoKey(profiles)[0]):
+				with winreg.OpenKey(
+					profiles, winreg.EnumKey(profiles, index)
+				) as entry:
+					try:
+						path = winreg.QueryValueEx(entry, "ProfileImagePath")[
+							0
+						]
+					except OSError:
+						continue
+				path = os.path.expandvars(path)
+				folder = os.path.basename(path.rstrip("\\/")).casefold()
+				if folder == wanted or folder.startswith(wanted + "."):
+					return path
+	except OSError:
+		pass
+	return None
+
+
 def lookup_user(name):
-	"""Platform-specific account lookup; return (uid, home) or None."""
+	"""Platform-specific account lookup; return (uid, home) or None.
+
+	uid is None where the platform has no such number (Windows).
+	"""
 	if os.name == "posix":
 		try:
 			import pwd
 
-			entry = pwd.getpwnam(
-				name
-			)  # NSS-aware (not necessarily /etc/passwd only)
+			# NSS-aware (not necessarily /etc/passwd only)
+			entry = pwd.getpwnam(name)
 			return entry.pw_uid, entry.pw_dir
 		except (KeyError, ValueError):
 			return None
 	if os.name == "nt":
+		if name.startswith(("/", "-")):
+			return None  # would be taken for an option by `net user`
 		try:
-			import subprocess
-
 			result = subprocess.run(
 				["net", "user", name],
 				capture_output=True,
@@ -194,12 +275,9 @@ def lookup_user(name):
 			)
 		except OSError:
 			return None
-
 		if result.returncode != 0:
 			return None
-
-		# Placeholder UID: Windows has no direct equivalent of a POSIX UID.
-		return 1000, f"C:/Windows/Users/{name}"
+		return None, windows_profile(name) or ""
 	return None
 
 
@@ -210,8 +288,11 @@ def check_user(name):
 	uid, home = account
 	if uid == 0:
 		return "must not be root"
-	if not os.path.isdir(home):
-		return f"home directory {home} does not exist"
+	if not home or not os.path.isdir(home):
+		return (
+			f"home directory {home or '(not found)'} does not exist; "
+			"has the account logged in once?"
+		)
 	return None
 
 
@@ -239,7 +320,9 @@ def validate_value(d, value):
 				return "each item must be at most 1024 characters"
 		if kind == "multi_choice":
 			unknown = [v for v in value if v not in choice_values(d)]
-			return f"unknown choices: {', '.join(unknown)}" if unknown else None
+			return (
+				f"unknown choices: {', '.join(unknown)}" if unknown else None
+			)
 		return None
 	if not isinstance(value, str) or not value:
 		return "must be a non-empty string"
@@ -300,12 +383,6 @@ class Terminal:
 	def say(self, text=""):
 		self._out.write(text + "\n")
 		self._out.flush()
-
-	def width(self):
-		try:
-			return os.get_terminal_size(self._out.fileno()).columns
-		except OSError:
-			return 80
 
 	def read(self, prompt):
 		self._out.write(prompt)
@@ -383,7 +460,10 @@ def parse_answer(line, d):
 		value = default_for(d)
 	elif line.lower() == "none":
 		value = None
-	elif d["type"] in ("multi_choice", "string_list") and line.lower() == "empty":
+	elif (
+		d["type"] in ("multi_choice", "string_list")
+		and line.lower() == "empty"
+	):
 		value = []
 	else:
 		value = PARSERS[d["type"]](line, d)
@@ -426,33 +506,13 @@ def prompt_hint(d):
 	return f"  [{'; '.join(parts)}] > " if parts else "  > "
 
 
-def show_packages(term, outcome):
-	if isinstance(outcome, PreviewError):
-		text = f"(no package preview: {outcome})"
-	elif outcome:
-		text = "packages: " + ", ".join(outcome)
-	else:
-		text = "(no packages added)"
-	term.say(
-		textwrap.fill(
-			text,
-			width=term.width() - 1,
-			initial_indent="     ",
-			subsequent_indent="       ",
-		)
-	)
-
-
-def ask_one(term, d, previews=None):
+def ask_one(term, d):
 	term.say()
 	term.say(d["prompt"])
 	if "description" in d:
 		term.say("  " + d["description"])
-	choices = d.get("choices", [])
-	for number, (item, value) in enumerate(zip(choices, choice_values(d)), 1):
+	for number, item in enumerate(d.get("choices", []), 1):
 		term.say(f"  {number}) {choice_label(item)}")
-		if previews and value in previews:
-			show_packages(term, previews[value])
 	prompt = prompt_hint(d)
 	while True:
 		try:
@@ -466,7 +526,7 @@ def ask_one(term, d, previews=None):
 			term.say(f"  ! {exc}")
 
 
-def ask_questions(term, groups, previewer=None):
+def ask_questions(term, groups):
 	answers = {}
 	for title, grains in groups:
 		heading_shown = False
@@ -476,22 +536,40 @@ def ask_questions(term, groups, previewer=None):
 			if not heading_shown:
 				term.say(f"\n=== {title} ===")
 				heading_shown = True
-			previews = None
-			if previewer and "choices" in d:
-				term.say(f"\nLooking up packages for {d['name']}...")
-				previews = previewer.preview(
-					d["name"],
-					choice_values(d),
-					d["type"] == "choice",
-					answers,
-				)
-			value = ask_one(term, d, previews)
+			value = ask_one(term, d)
 			if value is not None:
 				answers[d["name"]] = value
 	return answers
 
 
-def cmd_ask(args):
+def nested_grains(answers):
+	"""Convert dotted definition paths into nested Salt grain dictionaries."""
+	result = {}
+	for path, value in answers.items():
+		parts = path.split(".")
+		target = result
+		for part in parts[:-1]:
+			existing = target.setdefault(part, {})
+			if not isinstance(existing, dict):
+				raise DefinitionError(
+					f"grain path {path!r} conflicts with a scalar grain"
+				)
+			target = existing
+		if parts[-1] in target:
+			raise DefinitionError(f"duplicate grain path {path!r}")
+		target[parts[-1]] = value
+	return result
+
+
+def cmd_ask(_args):
+	if check_grains():
+		print("Grain consistency check passed.", file=sys.stderr)
+	else:
+		print(
+			"Continuing with the questions; lint findings must be fixed "
+			"before applying.",
+			file=sys.stderr,
+		)
 	if os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() == 0:
 		die("run 'ask' as a normal user; only the apply step needs root")
 	try:
@@ -502,18 +580,11 @@ def cmd_ask(args):
 	term.say(
 		"Configuration wizard. Ctrl-C aborts; nothing is installed by this step."
 	)
-	previewer = None if args.no_preview else Previewer()
-	if previewer:
-		term.say(
-			"Package lists show what each option adds to your earlier "
-			"answers. They are rendered from the Salt states; nothing is "
-			"installed."
-		)
-	answers = ask_questions(term, groups, previewer)
+	answers = ask_questions(term, groups)
 	problems = validate_answers(groups, answers)
 	if problems:
 		die("answers failed final validation:\n  " + "\n  ".join(problems))
-	document = {"grains": answers}
+	document = {"grains": nested_grains(answers)}
 	try:
 		validate_grains_document(document)
 	except ValueError as exc:
@@ -532,13 +603,8 @@ def main():
 		formatter_class=argparse.RawDescriptionHelpFormatter,
 	)
 	commands = parser.add_subparsers(dest="command", required=True)
-	ask = commands.add_parser(
+	commands.add_parser(
 		"ask", help="ask questions and print the grains document"
-	)
-	ask.add_argument(
-		"--no-preview",
-		action="store_true",
-		help="do not show the packages each option installs",
 	)
 	args = parser.parse_args()
 	try:

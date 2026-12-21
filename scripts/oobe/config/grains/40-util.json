@@ -4,65 +4,7 @@
     {
       "name": "utility",
       "type": "multi_choice",
-      "prompt": "Which utility package groups do you want?",
-      "choices": [
-        {
-          "label": "shell",
-          "value": "shell"
-        },
-        {
-          "label": "archive",
-          "value": "archive"
-        },
-        {
-          "label": "storage",
-          "value": "storage"
-        },
-        {
-          "label": "scripting",
-          "value": "scripting"
-        },
-        {
-          "label": "network",
-          "value": "network"
-        },
-        {
-          "label": "system",
-          "value": "system"
-        },
-        {
-          "label": "security",
-          "value": "security"
-        },
-        {
-          "label": "math",
-          "value": "math"
-        },
-        {
-          "label": "search",
-          "value": "search"
-        },
-        {
-          "label": "monitor",
-          "value": "monitor"
-        },
-        {
-          "label": "terminal",
-          "value": "terminal"
-        },
-        {
-          "label": "netdiag",
-          "value": "netdiag"
-        },
-        {
-          "label": "backup",
-          "value": "backup"
-        },
-        {
-          "label": "filesystem",
-          "value": "filesystem"
-        }
-      ]
+      "prompt": "Which utility package groups do you want?"
     }
   ]
 }

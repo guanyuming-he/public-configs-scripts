@@ -24,7 +24,7 @@
   "definitions": {
     "name": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      "pattern": "^[a-z][a-z0-9_]{0,63}(?:\\.[a-z][a-z0-9_]{0,63})*$"
     },
     "value": {
       "type": "string",
@@ -121,6 +121,20 @@
               "type": "boolean"
             }
           }
+        },
+        {
+          "required": [
+            "platform"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "platform": {
+              "enum": [
+                "linux",
+                "windows"
+              ]
+            }
+          }
         }
       ]
     },
@@ -165,7 +179,8 @@
           "uniqueItems": true,
           "items": {
             "$ref": "#/definitions/choice"
-          }
+          },
+          "description": "Required for a choice or multi_choice grain, except one that names a state group (a directory of .sls files under srv/salt): its choices are the files there and must not be listed."
         },
         "pattern": {
           "type": "string",
@@ -215,9 +230,6 @@
             }
           },
           "then": {
-            "required": [
-              "choices"
-            ],
             "properties": {
               "default": {
                 "type": "string"
@@ -237,9 +249,6 @@
             }
           },
           "then": {
-            "required": [
-              "choices"
-            ],
             "properties": {
               "default": {
                 "type": "array",
