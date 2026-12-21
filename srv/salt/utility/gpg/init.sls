@@ -1,12 +1,9 @@
 {% from "map.jinja" import user, home %}
 
-include:
-  - packages.gpg
-
 gpg_dir:
   file.recurse:
     - name: {{home}}/.gnupg
-    - source: salt://gpg/files/.gnupg
+    - source: salt://utility/gpg/files/.gnupg
     - user: {{user}}
     - group: {{user}}
     - file_mode: '0600'
@@ -18,7 +15,7 @@ gpg_dir:
 gpg_key_files:
   file.recurse:
     - name: {{home}}/.salt_working/gpg/public
-    - source: salt://gpg/files/public
+    - source: salt://utility/gpg/files/public
     - user: {{user}}
     - group: {{user}}
     - file_mode: '0600'
@@ -37,4 +34,4 @@ gpg_import_public_keys:
     - onchanges:
       - file: gpg_key_files
     - require:
-      - sls: packages.gpg
+      - sls: utility.gpg.pkgs

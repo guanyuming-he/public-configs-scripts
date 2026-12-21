@@ -38,19 +38,7 @@ BUILTIN_GRAINS = {
 	"serialnumber", "biosversion", "biosreleasedate", "pythonversion",
 }  # fmt: skip
 INTERNAL_GRAINS = {"oobe_preview"}
-# These directories contain implementation states included explicitly by
-# packages/init.sls or their parent state. They are not selectable grain
-# groups, even though discover_groups can see their .sls files.
-NON_SELECTABLE_GROUPS = {
-	"desktop.packages",
-	"desktop_apps",
-	"devel.packages",
-	"gpg.packages",
-	"shell.packages",
-}
-# Valid inputs that are deliberately not asked by the wizard.
 EXTERNAL_GRAINS = {"devel.git.config", "packages.override"}
-
 GRAIN_PATH = r"[a-z][a-z0-9_]*(?:[.:][a-z][a-z0-9_]*)*"
 # Grain access patterns. A small static recognizer, not a Jinja parser.
 # Dynamic access (a variable instead of a literal) is invisible to it; the
@@ -291,8 +279,6 @@ def lint(salt_root: Path, grains_dir: Path) -> list[Finding]:
 				)
 
 	for grain, values in sorted(groups.items()):
-		if grain in NON_SELECTABLE_GROUPS:
-			continue
 		definition = definitions.get(grain)
 		if definition is None:
 			findings.append(

@@ -5,16 +5,16 @@ include:
 {% if lists['packages.extra'] %}
   - packages.extra
 {% endif %}
-  - devel.packages.git
+  - devel.pkgs.git
 {% if not is_windows %}
-  - shell.packages.bash
-  - gpg.packages.gpg
+  - shell.pkgs.bash
+  - utility.gpg.pkgs
 {% endif %}
 {% if desktop != '' %}
-  - desktop.packages.basic
+  - desktop.pkgs.basic
 {% if desktop == 'kde' %}
-  - desktop.packages.kde
+  - desktop.pkgs.kde
 {% elif desktop == 'xfce' %}
-  - desktop.packages.xfce
+  - desktop.pkgs.xfce
 {% endif %}
 {% endif %}

@@ -6,4 +6,4 @@ include:
 {% if is_windows %}
   - windows
 {% endif %}
-  - editor.emacs
+  - edit.pkgs.emacs

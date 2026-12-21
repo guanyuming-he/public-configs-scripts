@@ -13,3 +13,4 @@ setup_kde:
         ./desktop-configurator/examples/common.json
     - require:
       - sls: desktop.configurator
+      - sls: desktop.environment.kde

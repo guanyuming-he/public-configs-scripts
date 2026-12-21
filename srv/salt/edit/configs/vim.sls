@@ -8,13 +8,15 @@ include:
 {% if is_windows %}
   - windows
 {% endif %}
-  - editor.vim
+  - edit.pkgs.vim
 
 {% if not is_windows %}
 
 vim_dir:
   file.recurse:
     - name: {{home}}/.vim
+    - require:
+      - sls: edit.pkgs.vim
     - source: salt://edit/files/.vim
     - user: {{user}}
     - group: {{user}}
@@ -25,6 +27,8 @@ vim_dir:
 vim_rc:
   file.managed:
     - name: {{home}}/.vimrc
+    - require:
+      - sls: edit.pkgs.vim
     - source: salt://edit/files/.vim/.vimrc
     - user: {{user}}
     - group: {{user}}
@@ -33,6 +37,8 @@ vim_rc:
 vim_autoload_dir:
   file.directory:
     - name: {{home}}/.vim/autoload
+    - require:
+      - sls: edit.pkgs.vim
     - user: {{user}}
     - group: {{user}}
     - mode: 700
@@ -54,6 +60,8 @@ vim_plug:
 root_vim_rc:
   file.managed:
     - name: /root/.vimrc
+    - require:
+      - sls: edit.pkgs.vim
     - source: salt://edit/files/root_vimrc
     - user: root
     - group: root

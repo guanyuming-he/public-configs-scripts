@@ -7,6 +7,8 @@ include:
 xfce_launch_or_focus_script:
   file.managed:
     - name: {{home}}/bin/xfce/launch-or-focus.bash
+    - require:
+      - sls: desktop.environment.xfce
     - source: salt://desktop/files/scripts/launch-or-focus.sh
     - user: {{user}}
     - group: {{user}}
@@ -24,3 +26,4 @@ setup_xfce:
         ./desktop-configurator/examples/common.json
     - require:
       - sls: desktop.configurator
+      - sls: desktop.environment.xfce
