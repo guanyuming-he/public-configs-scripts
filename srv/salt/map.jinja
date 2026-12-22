@@ -5,27 +5,6 @@
 {# preview.py sets this flag so rendering avoids user.info, file.find and cmd.run. #}
 {% set preview = grains.get('oobe_preview', false) %}
 
-{# Grains that selected states before the grain tree followed the state tree.
-   Silently ignoring one would drop packages, so they are an error. #}
-{% set renamed_grains = {
-  'desktop_apps': 'desktop.apps',
-  'editor': 'edit.pkgs',
-  'desktop_flavor': 'desktop.flavor',
-  'toolchain': 'devel.toolchain',
-  'git_name': 'devel.git.name',
-  'git_email': 'devel.git.email',
-  'git_config': 'devel.git.config',
-  'pkg_extra': 'packages.extra',
-  'pkg_exclude': 'packages.exclude',
-  'pkg_override': 'packages.override',
-} %}
-{% for old, new in renamed_grains.items() if old in grains %}
-{% do raise("Grain '" ~ old ~ "' was renamed to '" ~ new ~ "'") %}
-{% endfor %}
-{% if grains.get('desktop') is string %}
-{% do raise("Grain 'desktop' is now a mapping: use desktop.environment, desktop.flavor and desktop.apps") %}
-{% endif %}
-
 {# The grain tree follows the state tree. A directory under the Salt root that
    holds .sls files but no init.sls is a group of states, and the grain with
    the same dotted path selects among them:
@@ -378,8 +357,7 @@
 
 {# Toolchains selectable with the `devel.toolchain` grain (a string or a list; any of
    gnu, llvm, msvc). Each maps a devel category to the logical names it needs.
-   Unset, the default is gnu on Linux (the same packages as before the grain
-   existed) and msvc on Windows. A toolchain that does not exist on this OS is
+   Unset, the default is gnu on Linux and msvc on Windows. A toolchain that does not exist on this OS is
    skipped, so one grains file can list e.g. [msvc, gnu] for both. #}
 {% set toolchain_defs = {
   'gnu': {'build': ['gcc', 'binutils'], 'debug': ['gdb'], 'c++': ['g++'], 'fortran': ['gfortran']},
@@ -471,7 +449,7 @@
   install_pkgs(state_id, category, unless=none)
 
   Installs the packages of a category on any supported OS:
-    Debian:  one pkg.installed state called <state_id> (as before)
+    Debian:  one pkg.installed state called <state_id>
     Windows: one chocolatey.installed state per package, called
              <state_id>__<package>, plus a test.nop called <state_id> that
              requires all of them, so other states can `require: sls:` or
