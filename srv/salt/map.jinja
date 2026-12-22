@@ -57,7 +57,9 @@
 {% set grain_warnings = [] %}
 {% for path, leaves in groups.items() | sort %}
 {% for value in lists[path] %}
-{% if value in leaves %}
+{% if path == 'desktop.environment' and value == 'none' %}
+{# UI sentinel: no desktop environment, not a selectable state. #}
+{% elif value in leaves %}
 {% do selected_states.append(path ~ '.' ~ value) %}
 {% else %}
 {% do grain_warnings.append(path ~ ': ' ~ value) %}
@@ -70,7 +72,7 @@
 {% if desktop_environment | length > 1 %}
 {% do raise("Grain 'desktop.environment' takes one value, not " ~ desktop_environment | join(', ')) %}
 {% endif %}
-{% set desktop = 'windows' if is_windows else (desktop_environment[0] if desktop_environment else '') %}
+{% set desktop = 'windows' if is_windows else (desktop_environment[0] if desktop_environment and desktop_environment[0] != 'none' else '') %}
 {% set desktop_flavor = salt['grains.get']('desktop.flavor', 'standard', delimiter='.') or 'standard' %}
 {% if desktop_flavor not in ['minimal', 'standard', 'full'] %}
 {% do raise("Unknown value '" ~ desktop_flavor ~ "' in grain desktop.flavor (known: minimal, standard, full)") %}
