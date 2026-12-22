@@ -160,11 +160,17 @@ class Previewer:
 			outcomes = dict(zip(jobs, pool.map(self._packages, jobs.values())))
 
 		if exclusive:
-			good = [
+			# The common set is meaningful only if every alternative rendered.
+			# Intersecting only successful alternatives silently overstates the
+			# additions for those alternatives when another one failed.
+			failed = [
 				outcome
 				for outcome in outcomes.values()
-				if isinstance(outcome, frozenset)
+				if isinstance(outcome, PreviewError)
 			]
+			if failed:
+				return {value: failed[0] for value in values}
+			good = list(outcomes.values())
 			common = frozenset.intersection(*good) if good else frozenset()
 		else:
 			common = outcomes.pop(BASELINE)

@@ -3,6 +3,34 @@ about me is better left public, for two reasons.
 1. They can help others 
 2. I can access them without logging to my github, in public working computers. 
 
+# How to use
+Since Salt has root/admin privilege on your system and touches many things, it's 
+*ESSENTIAL* to make sure the files do what you want to your system; you should
+generally skim through them, and make sure they aren't altered during and after
+downloading from my repo. In particular, if you downloaded the files as a
+normal user, then your system is as secure as that user if you decide to use
+Salt with these files.
+
+## Prerequisites
+Please install Salt and Python, with jsonschema in python.
+
+## Deploy salt files
+You could either manually do this or use my ./scripts/deploy-salt-files.bash.
+Again, your system is as secure as the user who can modify these files.
+
+## OOBE script
+First, cd scripts/oobe and invoke python(3) ./configure.py ask >./grains.conf.
+The script will ask you a bunch of questions and generate a file that describes
+your system config in Salt grains.
+
+Then, you generally should inspect the grains.conf, before moving it to the
+salt dir, either manually or via configure.py apply.
+
+## Invoking salt
+Then, you could run salt-call --local state.apply. This should setup your
+system in the background and generally should not fail.
+
+
 # Principles
 I manage my systems with several principles
 1. Data-driven: system configurations are defined by descriptive data, instead
@@ -75,3 +103,37 @@ should also not have control for what's going on inside a package manager.
 Moreover, at this stage, I am more inclined to use Salt to install package
 managers. It will be a good contribution to the literature if one could figure
 out how to unit them together, but for now let it be.
+
+# Implementation
+
+## File structure
+./srv/salt contains the salt config files (.sls, .jinja), as well as any file
+to be deployed to the real system during salt invocations.  For example,
+./srv/salt/desktop/files/configurator contains configurator script that salt
+will use to setup desktop envs. 
+
+By contrast, ./scripts contains scripts that are invoked before salt, to setup
+salt or for other unrelated things. There are also a few dirs that I haven't
+integrated into salt yet, like ./Makefiles. 
+
+In ./srv/salt, each immediate child dir is a category of configurations, such
+as devel, desktop, ...  Each category will have its subcategories, recursively.
+I maintain the grains to agree with this structure. For example,
+./srv/salt/devel/languages/python.sls will be included if
+grains.get('devel')['languages'] has 'python'.
+
+
+## OOBE script
+By my data-driven principle, the OOBE script maintains a JSON schema that
+describes all the grains as human-facing questions to ask. There's a linter
+script in ./scripts/oobe/lint_grains.py that scans all sls files and make sure
+every grain referenced in any of them is included in the JSON. But if you
+decide to add new grains, you still have to provide information that a machine
+cannot deduce such as a question for that grain.
+
+The OOBE script will read the schema and grain defns and ask questions
+accordingly. For each question, the script will preview which packages would be
+installed for each choice. This operation is rootless: Salt is called to render
+the states only without applying them. As a drawback, one cannot see the real
+pkg names given by the system's pkg manager, and one cannot see which are
+alraedy installed in the system.

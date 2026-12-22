@@ -18,6 +18,7 @@ from pathlib import Path
 
 from common import discover_groups, loads_json, validate_grains_document
 from lint_grains import check as check_grains
+from preview import PreviewError, Previewer
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_DIR = ROOT / "config"
@@ -60,8 +61,14 @@ def resolve_choices(d, groups, where):
 				f"{where}: grain {name!r} names a state group: its choices "
 				"come from the state files, remove 'choices'"
 			)
+		values = list(groups[name])
+		# The desktop question explicitly offers a no-desktop path. It is a
+		# sentinel, not a state-group member, and map.jinja normalizes it to
+		# an empty desktop selection.
+		if name == "desktop.environment":
+			values.append("none")
 		d["choices"] = [
-			{"label": value, "value": value} for value in groups[name]
+			{"label": value, "value": value} for value in values
 		]
 	elif d["type"] in ("choice", "multi_choice") and "choices" not in d:
 		raise DefinitionError(
@@ -414,7 +421,12 @@ def parse_boolean(line, _d):
 
 
 def parse_choice(line, d):
-	return _pick(line, d["choices"])["value"]
+	value = _pick(line, d["choices"])["value"]
+	# "none" is a UI-only choice: omit the optional desktop grain so the
+	# dependent desktop.flavor question is skipped and Salt selects no DE.
+	if d["name"] == "desktop.environment" and value == "none":
+		return None
+	return value
 
 
 def parse_multi_choice(line, d):
@@ -506,13 +518,55 @@ def prompt_hint(d):
 	return f"  [{'; '.join(parts)}] > " if parts else "  > "
 
 
-def ask_one(term, d):
+def preview_choices(term, d, previewer, answers):
+	"""Return package additions for each option, without blocking the wizard."""
+	if previewer is None:
+		return None
+	if d["type"] == "boolean":
+		values = [True, False]
+		exclusive = True
+	elif d["type"] in ("choice", "multi_choice"):
+		values = choice_values(d)
+		exclusive = d["type"] == "choice"
+	else:
+		return None
+	if not values:
+		return None
+	try:
+		return previewer.preview(d["name"], values, exclusive, answers)
+	except Exception as exc:
+		term.say(f"  Package preview unavailable: {exc}")
+		return None
+
+
+def ask_one(term, d, previewer=None, answers=None):
 	term.say()
 	term.say(d["prompt"])
 	if "description" in d:
 		term.say("  " + d["description"])
-	for number, item in enumerate(d.get("choices", []), 1):
-		term.say(f"  {number}) {choice_label(item)}")
+	previews = preview_choices(term, d, previewer, answers or {})
+	if d["type"] == "boolean":
+		options = [(True, "Yes (y)"), (False, "No (n)")]
+	else:
+		options = [
+			(
+				item["value"] if isinstance(item, dict) else item,
+				choice_label(item),
+			)
+			for item in d.get("choices", [])
+		]
+	for number, (value, label) in enumerate(options, 1):
+		prefix = f"  {number}) " if d["type"] != "boolean" else "  "
+		term.say(f"{prefix}{label}")
+		if previews is not None:
+			packages = previews.get(value)
+			if isinstance(packages, PreviewError):
+				term.say(f"       Packages: preview unavailable ({packages})")
+			elif packages:
+				term.say(f"       Packages: {', '.join(packages)}")
+			else:
+				term.say("       Packages: no additional packages")
+
 	prompt = prompt_hint(d)
 	while True:
 		try:
@@ -528,6 +582,7 @@ def ask_one(term, d):
 
 def ask_questions(term, groups):
 	answers = {}
+	previewer = Previewer()
 	for title, grains in groups:
 		heading_shown = False
 		for d in grains:
@@ -536,7 +591,7 @@ def ask_questions(term, groups):
 			if not heading_shown:
 				term.say(f"\n=== {title} ===")
 				heading_shown = True
-			value = ask_one(term, d)
+			value = ask_one(term, d, previewer, answers)
 			if value is not None:
 				answers[d["name"]] = value
 	return answers
