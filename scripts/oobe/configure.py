@@ -16,7 +16,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from common import discover_groups, loads_json, validate_grains_document
+from common import (
+	discover_groups,
+	loads_json,
+	nest_grains,
+	validate_grains_document,
+)
 from lint_grains import check as check_grains
 from preview import PreviewError, Previewer
 
@@ -597,25 +602,6 @@ def ask_questions(term, groups):
 	return answers
 
 
-def nested_grains(answers):
-	"""Convert dotted definition paths into nested Salt grain dictionaries."""
-	result = {}
-	for path, value in answers.items():
-		parts = path.split(".")
-		target = result
-		for part in parts[:-1]:
-			existing = target.setdefault(part, {})
-			if not isinstance(existing, dict):
-				raise DefinitionError(
-					f"grain path {path!r} conflicts with a scalar grain"
-				)
-			target = existing
-		if parts[-1] in target:
-			raise DefinitionError(f"duplicate grain path {path!r}")
-		target[parts[-1]] = value
-	return result
-
-
 def cmd_ask(_args):
 	if check_grains():
 		print("Grain consistency check passed.", file=sys.stderr)
@@ -639,8 +625,8 @@ def cmd_ask(_args):
 	problems = validate_answers(groups, answers)
 	if problems:
 		die("answers failed final validation:\n  " + "\n  ".join(problems))
-	document = {"grains": nested_grains(answers)}
 	try:
+		document = {"grains": nest_grains(answers)}
 		validate_grains_document(document)
 	except ValueError as exc:
 		die(f"generated invalid grains document: {exc}")

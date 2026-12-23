@@ -466,3 +466,20 @@ def test_windows_key_repeat_delay_rounds_to_nearest_supported_step():
 		plan, {"input.key_repeat_delay_ms": 375}
 	)
 	assert plan.steps[0][0] == "set key repeat delay (step 1)"
+
+
+def test_kde_reads_kconfig_escapes(tmp_path, monkeypatch):
+	monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+	(tmp_path / "kglobalshortcutsrc").write_text(
+		"[kwin]\n"
+		"Window Raise=Meta+Up\\tCtrl+Alt+Up,none,Raise Window\n"
+	)
+	backend = kde.KdeBackend()
+	slot = "kglobalshortcutsrc:[kwin] Window Raise"
+	assert backend.read(slot) == "Meta+Up\tCtrl+Alt+Up,none,Raise Window"
+	plan = backend.plan(bindings(("SUPER+UP", "window.tile_top")), {})
+	assert plan.slots[slot] == "Ctrl+Alt+Up,none,Raise Window"
+
+
+def test_windows_grave_hotkey_is_escaped():
+	assert windows._hotkey(parse_key("SUPER+GRAVE")) == "#``"

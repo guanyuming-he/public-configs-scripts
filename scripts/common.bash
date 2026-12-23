@@ -8,9 +8,9 @@ ask_yn() {
 	local yn
 	
 	while true; do
-		read -p "$1 [y/n]:" yn
+		read -r -p "$1 [y/n]:" yn || return 1  # EOF means no
 		yn="${yn,,}"  # convert to lowercase
-		yn="${yn// /}" # remove trailing spaces
+		yn="${yn// /}" # remove spaces
 		case ${yn} in
 			y|yes) return 0 ;;
 			n|no) return 1 ;;
@@ -73,9 +73,11 @@ secure_deploy_root_dir() {
 		chmod 0700 "$tmpdir"
 		chown root:root "$tmpdir"
 
-		cp -ra "$src" "$tmpdir/src"
+		cp -a "$src" "$tmpdir/src"
 		chown -R root:root "$tmpdir/src"
+		chmod -R go-w "$tmpdir/src"
 
+		mkdir -p "$(dirname -- "$dst")"
 		rm -rf "$dst"
 		mv "$tmpdir/src" "$dst"
 

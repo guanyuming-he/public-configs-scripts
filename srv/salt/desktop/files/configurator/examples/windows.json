@@ -9,9 +9,7 @@
     },
     "appearance.color_scheme": "dark",
     "notifications.enabled": true,
-    "power.display_timeout_minutes": 15,
-    "power.sleep_timeout_minutes": 0,
-    "mouse.double_click_interval_ms": 400
+    "power.display_timeout_minutes": 15
   },
   "shortcuts": [
     {
@@ -23,20 +21,6 @@
       "action": "application.launch",
       "parameters": {
         "application": "task-manager"
-      }
-    },
-    {
-      "key": "SUPER+E",
-      "action": "application.launch",
-      "parameters": {
-        "application": "files"
-      }
-    },
-    {
-      "key": "CTRL+ALT+T",
-      "action": "application.launch",
-      "parameters": {
-        "application": "terminal"
       }
     }
   ]

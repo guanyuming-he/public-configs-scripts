@@ -2,7 +2,7 @@
 
 {% if is_windows %}
 include:
-  - windows.bootstrap
+  - windows
 {% endif %}
 
 {{ install_pkgs('desktop_basic_apps', 'desktop_basic') }}

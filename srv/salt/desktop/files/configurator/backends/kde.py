@@ -12,6 +12,7 @@ launcher .desktop files. Slot names: `<rcfile>:[<section>] <key>` and
 
 import logging
 import os
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -138,6 +139,16 @@ def _exec_quote(arg: str) -> str:
 	return '"' + "".join("\\" + c if c in '"`$\\' else c for c in arg) + '"'
 
 
+_ESCAPES = {"s": " ", "t": "\t", "n": "\n", "r": "\r", "\\": "\\"}
+
+
+def _unescape(value: str) -> str:
+	"""Undo KConfig's on-disk escapes; kwriteconfig applies them again."""
+	return re.sub(
+		r"\\([stnr\\])", lambda match: _ESCAPES[match.group(1)], value
+	)
+
+
 def _parse_rc(path: Path) -> dict[tuple[str, str], str]:
 	entries: dict[tuple[str, str], str] = {}
 	section = ""
@@ -150,7 +161,7 @@ def _parse_rc(path: Path) -> dict[tuple[str, str], str]:
 			section = line[1:-1]
 		elif "=" in line:
 			name, value = line.split("=", 1)
-			entries[(section, name.strip())] = value.strip()
+			entries[(section, name.strip())] = _unescape(value.strip())
 	return entries
 
 
@@ -165,8 +176,6 @@ def _split_slot(slot: str) -> tuple[str, str, str]:
 
 
 def _read_xset_repeat() -> tuple[int, int]:
-	import re
-
 	current = run("xset", "q")
 	match = re.search(
 		r"auto repeat delay:\s*(\d+)\s+repeat rate:\s*(\d+)",

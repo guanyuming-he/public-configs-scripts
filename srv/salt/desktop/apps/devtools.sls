@@ -2,7 +2,7 @@
 
 {% if is_windows %}
 include:
-  - windows.bootstrap
+  - windows
 {% endif %}
 
 {{ install_pkgs('desktop_app_devtools_pkgs', 'desktop_devtools') }}

@@ -60,3 +60,16 @@ bash_profile:
     - source: salt://shell/files/.bash_profile
     - replace: False
 {% endif %}
+
+{% if not is_windows %}
+# For the `make-doc` alias in .bash_aliases.
+doc_makefile:
+  file.managed:
+    - name: /usr/share/doc/Makefile
+    - source: salt://shell/files/doc.mk
+    - user: root
+    - group: root
+    - mode: '0644'
+    - require:
+      - sls: shell.pkgs.bash
+{% endif %}

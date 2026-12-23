@@ -6,14 +6,12 @@ grain_warnings:
     - text: {{ ('WARNING: unknown grain values ignored: ' ~ grain_warnings | join(', ')) | json }}
 {% endif %}
 
-{# The shell and desktop configuration states are not ported to Windows yet. #}
+{# The desktop configuration states are not ported to Windows yet. #}
 include:
   - packages
   - edit
   - utility
-{% if not is_windows %}
   - shell
-{% endif %}
   - devel
 {% if desktop != '' and not is_windows %}
   - desktop

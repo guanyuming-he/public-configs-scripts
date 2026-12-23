@@ -128,6 +128,10 @@
     'python_tinycss2': 'python3-tinycss2',
     'calibre': 'calibre',
     'evince': 'evince',
+    'wmctrl': 'wmctrl',
+    'qrencode': 'qrencode',
+    'imagemagick': 'imagemagick',
+    'vifm': 'vifm',
 
     'bash': 'bash',
     'bash_completion': 'bash-completion',
@@ -294,14 +298,15 @@
 {% set categories = {
   'essential': ['bash', 'make', 'gcc', 'python_jsonschema'],
 
-  'xfce_minimal': ['xfce4-base'],
-  'xfce_standard': ['xfce4-base', 'xfce4-additional'],
-  'xfce_full': ['xfce4-full'],
+  'xfce_minimal': ['xfce4-base', 'wmctrl'],
+  'xfce_standard': ['xfce4-base', 'xfce4-additional', 'wmctrl'],
+  'xfce_full': ['xfce4-full', 'wmctrl'],
   'kde_minimal': ['kde-plasma'],
   'kde_standard': ['kde-standard'],
   'kde_full': ['kde-full'],
 
-  'desktop_basic': ['firefox', 'thunderbird', 'keepassxc', 'vlc', 'python_jsonschema', 'powertoys'],
+  'desktop_basic': ['firefox', 'thunderbird', 'keepassxc', 'vlc', 'python_jsonschema', 'powertoys',
+    'qrencode', 'imagemagick'],
   'desktop_graphics': ['gimp', 'inkscape', 'pstoedit', 'python_tinycss2'],
   'desktop_document': ['calibre', 'evince'],
   'desktop_office': ['libreoffice'],
@@ -318,13 +323,13 @@
   'utility_math': ['bc'],
   'utility_search': ['ripgrep', 'fd', 'fzf', 'bat', 'jq'],
   'utility_monitor': ['htop', 'btop', 'iotop', 'ncdu', 'windirstat'],
-  'utility_terminal': ['tmux'],
+  'utility_terminal': ['tmux', 'vifm'],
   'utility_netdiag': ['mtr', 'iperf3', 'whois', 'aria2'],
   'utility_backup': ['rsync', 'restic', 'rclone'],
   'utility_filesystem': ['ntfs_3g', 'exfat'],
 
   'devel_build': ['automake', 'autoconf', 'make', 'cmake', 'ninja', 'bison', 'flex', 'gettext', 'libtool', 'pkgconf'],
-  'devel_debug': ['strace', 'ltrace'],
+  'devel_debug': ['strace', 'ltrace', 'binutils'],
   'devel_scripting': ['perl'],
 
   'devel_c++': ['bear', 'clangd'],
@@ -346,7 +351,7 @@
   'devel_spack': ['g++', 'patch', 'curl', 'xz_utils', 'bzip2', 'unzip', 'file', 'gnupg'],
   'devel_profile': ['valgrind', 'perf'],
 
-  'shell_bash': ['bash', 'bash_completion'],
+  'shell_bash': ['bash', 'bash_completion', 'curl'],
 
   'edit_nvim': ['neovim'],
   'edit_vim': ['vim', 'vim_gtk'],

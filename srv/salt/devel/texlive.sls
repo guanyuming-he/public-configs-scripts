@@ -22,9 +22,10 @@ install_tl:
   - cwd: {{home}}/.salt_working/texlive
   - runas: {{user}}
   - shell: bash
-  - creates: {{home}}/texlive
-  # Unless tlmgr exists.
-  - unless: 'su -l {{user}} -c "command -v tlmgr >/dev/null 2>&1"'
+  # Skip if installed under ~/texlive, or tlmgr exists elsewhere.
+  - unless: >-
+      ls {{home}}/texlive/20*/bin/*/tlmgr >/dev/null 2>&1 ||
+      su -l {{user}} -c "command -v tlmgr >/dev/null 2>&1"
   - require:
     - file: tl_working_dir
     - sls: devel.roles.texlive

@@ -19,6 +19,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from common import nest_grains
+
 ROOT = Path(__file__).resolve().parent
 SALT_ROOT = ROOT.parents[1] / "srv" / "salt"
 TIMEOUT = 120  # seconds per salt-call
@@ -27,28 +29,6 @@ BASELINE = object()  # job key: the answers without the grain being previewed
 
 class PreviewError(Exception):
 	"""A render failed; the message is shown to the user."""
-
-
-def _nested_grains(answers):
-	"""Convert OOBE's dotted definition names into Salt's nested grain dict."""
-	grains = {}
-	for path, value in answers.items():
-		parts = path.split(".")
-		current = grains
-		for part in parts[:-1]:
-			child = current.setdefault(part, {})
-			if not isinstance(child, dict):
-				raise ValueError(
-					f"conflicting grain paths: {path!r} overlaps a scalar grain"
-				)
-			current = child
-		leaf = parts[-1]
-		if isinstance(current.get(leaf), dict):
-			raise ValueError(
-				f"conflicting grain paths: {path!r} overlaps a nested grain"
-			)
-		current[leaf] = value
-	return grains
 
 
 def installed_packages(lowstate):
@@ -132,7 +112,7 @@ class Previewer:
 		key = json.dumps(answers, sort_keys=True)
 		if key not in self._cache:
 			try:
-				grains = _nested_grains(answers)
+				grains = nest_grains(answers)
 				# The map.jinja preview flag disables host-dependent lookups
 				# (user.info, file.find, cmd.run) during package rendering.
 				grains["oobe_preview"] = True

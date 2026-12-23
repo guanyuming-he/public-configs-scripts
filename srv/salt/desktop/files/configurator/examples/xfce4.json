@@ -30,20 +30,6 @@
       "action": "window.keep_above"
     },
     {
-      "key": "SUPER+E",
-      "action": "application.launch",
-      "parameters": {
-        "application": "files"
-      }
-    },
-    {
-      "key": "CTRL+ALT+T",
-      "action": "application.launch",
-      "parameters": {
-        "application": "terminal"
-      }
-    },
-    {
       "key": "CTRL+SHIFT+ESC",
       "action": "application.launch",
       "parameters": {
@@ -77,7 +63,6 @@
   ],
   "settings": {
     "notifications.do_not_disturb": false,
-    "power.display_timeout_minutes": 30,
     "appearance.cursor_size": 24,
     "appearance.cursor_theme": "Adwaita"
   }
