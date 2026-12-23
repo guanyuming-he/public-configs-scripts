@@ -12,22 +12,26 @@ normal user, then your system is as secure as that user if you decide to use
 Salt with these files.
 
 ## Prerequisites
-Please install Salt and Python, with jsonschema in python.
+Please install Salt and Python, with jsonschema in python. Windows needs Salt
+3007.1 or newer, and an elevated shell.
 
 ## Deploy salt files
-You could either manually do this or use my ./scripts/deploy-salt-files.bash.
+You could either manually do this or use my ./scripts/deploy-salt-files.bash,
+which replaces /srv/salt.
 Again, your system is as secure as the user who can modify these files.
 
 ## OOBE script
-First, cd scripts/oobe and invoke python(3) ./configure.py ask >./grains.conf.
+First, cd scripts/oobe and invoke python(3) ./configure.py ask >./grains.json.
 The script will ask you a bunch of questions and generate a file that describes
 your system config in Salt grains.
 
-Then, you generally should inspect the grains.conf, before moving it to the
-salt dir, either manually or via configure.py apply.
+Then, you generally should inspect the grains.json, before installing it as
+/etc/salt/minion.d/grains.conf, either manually or via sudo ./apply.py <
+grains.json (Linux only). apply.py also invokes salt for you; try --dry-run
+first.
 
 ## Invoking salt
-Then, you could run salt-call --local state.apply. This should setup your
+If you installed it manually, run salt-call --local state.apply. This should setup your
 system in the background and generally should not fail.
 
 
@@ -46,12 +50,15 @@ weaknesses for certain situations. In particular,
       isn't available for many packages
     - they do not currently integrate well with other pkg managers, such as
       opam, npm.
+4. KISS: a plain list or a directory layout is preferred over a new mechanism.
+5. Cross-platform: the same data describes all my OSes. What an OS can't do is
+   skipped with a warning, never a failure.
 
 # Architecture
 
 ## SaltStack for OS
 The foundation of my system setup will be a core of stable packages and
-configurations that comprise of the OS environment. I use Salt(Stack) for this
+configurations that comprise the OS environment. I use Salt(Stack) for this
 task. Salt's architecture reflects my principles 1 and 2 well; and it is
 flexible enough to allow OS-specific configurations. In fact, flexibility
 should be the most important part here, since I plan my configurations to be
@@ -59,7 +66,7 @@ cross-platform; and some OSes simply are not so compatible with a more powerful
 yet more strict model of software. 
 
 The primary job of the Salt files is to install the necessary packages, based
-on a descriptive grains file the describes the roles and top-level settings of
+on a descriptive grains file that describes the roles and top-level settings of
 the system. I also write an OOBE script to automate the generation of the
 grains file (in ./scripts/oobe/). Accompanying this is to install configuration
 files of software packages; many major packages allow descriptive and
@@ -113,14 +120,21 @@ to be deployed to the real system during salt invocations.  For example,
 will use to setup desktop envs. 
 
 By contrast, ./scripts contains scripts that are invoked before salt, to setup
-salt or for other unrelated things. There are also a few dirs that I haven't
-integrated into salt yet, like ./Makefiles. 
+salt or for other unrelated things. Anything that ends up on the system is
+deployed by salt, so it lives in ./srv/salt.
 
 In ./srv/salt, each immediate child dir is a category of configurations, such
 as devel, desktop, ...  Each category will have its subcategories, recursively.
 I maintain the grains to agree with this structure. For example,
 ./srv/salt/devel/languages/python.sls will be included if
 grains.get('devel')['languages'] has 'python'.
+
+Such leaf files only install packages. Configurations are states in the
+directories that have an init.sls (e.g. ./srv/salt/devel/git.sls), and they
+require the packages they need.
+
+Package names are logical. ./srv/salt/map.jinja and map_windows.jinja translate
+them for each OS.
 
 
 ## OOBE script
@@ -136,4 +150,4 @@ accordingly. For each question, the script will preview which packages would be
 installed for each choice. This operation is rootless: Salt is called to render
 the states only without applying them. As a drawback, one cannot see the real
 pkg names given by the system's pkg manager, and one cannot see which are
-alraedy installed in the system.
+already installed in the system.

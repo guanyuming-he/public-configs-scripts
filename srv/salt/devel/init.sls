@@ -15,6 +15,9 @@ include:
 {% for role in configured %}
   - devel.{{ role }}
 {% endfor %}
+{% for category in ['debug', 'profile'] if category in lists['devel.categories'] %}
+  - devel.{{ category }}
+{% endfor %}
 {% endif %}
 
 {% if is_windows and configured %}

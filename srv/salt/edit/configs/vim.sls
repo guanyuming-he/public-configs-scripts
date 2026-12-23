@@ -5,9 +5,6 @@
 
 include:
   - devel.git
-{% if is_windows %}
-  - windows
-{% endif %}
   - edit.pkgs.vim
 
 {% if not is_windows %}
@@ -18,6 +15,8 @@ vim_dir:
     - require:
       - sls: edit.pkgs.vim
     - source: salt://edit/files/.vim
+    # Installed as ~/.vimrc below.
+    - exclude_pat: .vimrc
     - user: {{user}}
     - group: {{user}}
     - dir_mode: 700

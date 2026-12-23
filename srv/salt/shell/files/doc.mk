@@ -3,9 +3,8 @@
 # type the path to any doc there each time I want to read a doc.
 #
 # Hence, I write this make file which
-# - is intended to be installed to /usr/share/doc and executed by alias
-#   make-doc='make -f /usr/share/doc/Makefile', and provides a rule
-#   'self' to do it.
+# - is installed by Salt to /usr/share/doc/Makefile and executed by alias
+#   make-doc='make -f /usr/share/doc/Makefile'.
 # - for each pkg, records its doc download URI, doc filename
 # - provides rule init-store, which creates its working dir ~/.doc-mk-work.
 #   There's no reason to keep the downloaded files permanent by default, as
@@ -29,7 +28,7 @@ WORK_DIR := $(HOME)/.doc-mk-work
 DOC_DIR := /usr/share/doc
 
 # Allows users to pass dl options
-DL ?= curl -L
+DL ?= curl -fL
 PROXY ?= socks5h://127.0.0.1:6789
 
 # Pkg records
@@ -39,7 +38,7 @@ coreutils	:= https://www.gnu.org/software/coreutils/manual/coreutils.html	coreut
 gcc			:= https://gcc.gnu.org/onlinedocs/gcc-15.2.0/gcc.pdf gcc.pdf
 gdb			:= https://sourceware.org/gdb/current/onlinedocs/gdb.pdf gdb.pdf
 gpg			:= https://www.gnupg.org/documentation/manuals/gnupg.pdf gnupg.pdf
-ld			:= https://sourceware.org/binutils/docs/ld.html ld.htmls
+ld			:= https://sourceware.org/binutils/docs/ld.html ld.html
 make		:= https://www.gnu.org/software/make/manual/make.html make.html
 
 PKGS := as binutils coreutils gcc gdb gpg ld make
@@ -59,11 +58,8 @@ install_cmd_of = \
 		$(WORK_DIR)/$(call fname_of,$1) \
 		$(DOC_DIR)/$1/$(call fname_of,$1)
 
-# Install self; always updates.
-.PHONY: self
-self : 
-	su -c "install -o root -g root -m 0644 $(THIS_MAKEFILE) \
-		$(DOC_DIR)/Makefile"
+# Do not keep a partial download as if it were complete.
+.DELETE_ON_ERROR:
 
 # mk work dir
 $(WORK_DIR) :
@@ -99,5 +95,5 @@ dl-all :
 	$(MAKE) -f $(THIS_MAKEFILE) $(PKGS:%=%-dl)
 # For the sake of never downloading as root, execute dl-all first
 install-all : dl-all
-	su -c "$(foreach p,$(PKGS),$(call install_cmd_of,$1);)"
+	su -c "$(foreach p,$(PKGS),$(call install_cmd_of,$(p));)"
 

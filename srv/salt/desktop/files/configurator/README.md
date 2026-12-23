@@ -11,6 +11,9 @@ python -m configurator apply configurator/examples/common.json --backend kde
 
 (run from the directory that contains the `configurator` package)
 
+Salt installs it as `~/.local/opt/desktop-configurator` and applies it to the
+running session (KDE, XFCE).
+
 ## Files
 
 | File | Role |

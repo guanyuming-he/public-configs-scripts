@@ -91,7 +91,7 @@ _AHK_KEYS = {
 	"BACKSLASH": "\\",
 	"SEMICOLON": ";",
 	"APOSTROPHE": "'",
-	"GRAVE": "`",
+	"GRAVE": "``",  # ` is AutoHotkey's escape character
 	"BRACKET_LEFT": "[",
 	"BRACKET_RIGHT": "]",
 	**{f"KP_{n}": f"Numpad{n}" for n in range(10)},

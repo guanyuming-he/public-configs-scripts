@@ -5,8 +5,9 @@ desktop_configurator:
     - name: {{home}}/.local/opt/desktop-configurator
     - source: salt://desktop/files/configurator
     - clean: True
+    - exclude_pat: '*__pycache__*'
     - makedirs: True
     - user: {{user}}
     - group: {{user}}
-    - dirmode: '0755'
+    - dir_mode: '0755'
     - file_mode: '0644'

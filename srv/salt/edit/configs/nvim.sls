@@ -5,9 +5,6 @@
 
 include:
   - devel.git
-{% if is_windows %}
-  - windows
-{% endif %}
   - edit.pkgs.nvim
 
 {% if not is_windows %}

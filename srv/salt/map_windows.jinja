@@ -45,6 +45,10 @@
   'python_tinycss2': None,
   'calibre': 'calibre',
   'evince': 'sumatrapdf',
+  'wmctrl': None,
+  'qrencode': None,
+  'imagemagick': None,
+  'vifm': None,
 }) %}
 
 {# Shell and basic utilities. Git for Windows provides Git Bash with bash,
@@ -193,6 +197,9 @@
 
 {# Categories whose content differs on Windows from the neutral definition in
    map.jinja. 'essential' is what the states themselves need in order to run. #}
+{# binutils in devel_debug is only for linking-check (ELF); on Windows it
+   would pull in mingw. #}
 {% set windows_category_overrides = {
   'essential': ['bash', 'make', 'python'],
+  'devel_debug': ['strace', 'ltrace'],
 } %}

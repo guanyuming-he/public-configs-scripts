@@ -1,6 +1,6 @@
 # Given a cuda program, we may want to do many things to it,
 # such as
-# 1. dump its PTX or SASS via cudaobjdump
+# 1. dump its PTX or SASS via cuobjdump
 # 2. profile it with ncu
 # 3. profile it with nsys
 
@@ -14,7 +14,7 @@
 # 3. PTX dump
 # 4. SASS dump
 #
-# How to use:
+# How to use (Salt installs this file to /usr/local/include):
 # 	In the makefile where there's a rule to make a program,
 # 	include this makefile, and then
 # 	$(eval $(call PROG_template,program))
@@ -30,31 +30,36 @@
 # results.
 
 # template to define profiling and benchmark rules
+# A bare program name must run from here, not be looked up in PATH.
+prog_run = $(if $(findstring /,$1),$1,./$1)
+
 define PROG_template
 
 $1-full.ncu-rep: $1
-	ncu --set full -fo $1-full.ncu-rep $1
+	ncu --set full -fo $1-full.ncu-rep $(call prog_run,$1)
 $1-detailed.ncu-rep: $1
-	ncu --set detailed -fo $1-detailed.ncu-rep $1
+	ncu --set detailed -fo $1-detailed.ncu-rep $(call prog_run,$1)
 $1-run1.nsys-rep: $1
-	nsys profile -f true -o $1-run1.nsys-rep $1
+	nsys profile -f true -o $1-run1.nsys-rep $(call prog_run,$1)
 $1-run2.nsys-rep: $1
-	nsys profile -f true -o $1-run2.nsys-rep $1
+	nsys profile -f true -o $1-run2.nsys-rep $(call prog_run,$1)
 $1-run3.nsys-rep: $1
-	nsys profile -f true -o $1-run3.nsys-rep $1
+	nsys profile -f true -o $1-run3.nsys-rep $(call prog_run,$1)
 $1-run4.nsys-rep: $1
-	nsys profile -f true -o $1-run4.nsys-rep $1
+	nsys profile -f true -o $1-run4.nsys-rep $(call prog_run,$1)
 $1-run5.nsys-rep: $1
-	nsys profile -f true -o $1-run5.nsys-rep $1
+	nsys profile -f true -o $1-run5.nsys-rep $(call prog_run,$1)
 
 $1-nsys-all: $(foreach i,1 2 3 4 5,$1-run$i.nsys-rep )
 .PHONY: $1-nsys-all
 .NOTPARALLEL: $1-nsys-all
 
 $1.ptx: $1
-	cuobjdump --dump-ptx $1 >$1.ptx
+	cuobjdump --dump-ptx $1 >$1.ptx.tmp
+	mv $1.ptx.tmp $1.ptx
 $1.sass: $1
-	cuobjdump --dump-sass $1 >$1.sass
+	cuobjdump --dump-sass $1 >$1.sass.tmp
+	mv $1.sass.tmp $1.sass
 
 $1-all : $1-full.ncu-rep $1-detailed.ncu-rep $1-nsys-all $1.ptx $1.sass
 .PHONY: $1-all

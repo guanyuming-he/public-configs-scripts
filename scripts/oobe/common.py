@@ -60,6 +60,22 @@ def discover_groups(salt_root):
 	}
 
 
+def nest_grains(answers):
+	"""Convert dotted definition names into Salt's nested grain dict."""
+	grains = {}
+	for path, value in answers.items():
+		*parents, leaf = path.split(".")
+		current = grains
+		for part in parents:
+			current = current.setdefault(part, {})
+			if not isinstance(current, dict):
+				raise ValueError(f"grain path {path!r} overlaps a scalar grain")
+		if leaf in current:
+			raise ValueError(f"grain path {path!r} overlaps another grain")
+		current[leaf] = value
+	return grains
+
+
 def validate_grains_document(document):
 	"""Validate the narrow data contract accepted by the privileged installer.
 

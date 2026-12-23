@@ -2,7 +2,7 @@
 
 {% if is_windows %}
 include:
-  - windows.bootstrap
+  - windows
 {% endif %}
 
 {{ install_pkgs('desktop_app_graphics_pkgs', 'desktop_graphics') }}

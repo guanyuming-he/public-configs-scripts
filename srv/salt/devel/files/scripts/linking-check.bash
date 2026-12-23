@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-TARGET="$1"
+TARGET="${1:-}"
 
 if [[ ! -f "$TARGET" ]]; then
 	echo "Error: target file not found: $TARGET"
@@ -43,8 +43,8 @@ echo "== Checking resolution =="
 for lib in "${NEEDED[@]}"; do
 	echo "Checking: $lib"
 
-	# exact SONAME match
-	MATCHES=$(grep -F "$lib" "$LDCONFIG_CACHE" || true)
+	# exact SONAME match: libfoo.so.1 must not match libfoo.so.10
+	MATCHES=$(awk -v lib="$lib" '$1 == lib' "$LDCONFIG_CACHE")
 
 	if [[ -z "$MATCHES" ]]; then
 		echo "   NOT FOUND in ldconfig"
@@ -57,7 +57,8 @@ for lib in "${NEEDED[@]}"; do
 	# Extract base name (.so from .so.xxx)
 	base=$(echo "$lib" | sed -E 's/\.so(\..*)?/.so/')
 
-	ALT_MATCHES=$(grep -F "$base" "$LDCONFIG_CACHE" || true)
+	ALT_MATCHES=$(awk -v base="$base" \
+		'$1 == base || index($1, base ".") == 1' "$LDCONFIG_CACHE")
 
 	if [[ "$ALT_MATCHES" != "$MATCHES" ]]; then
 		echo "	All versions available:"

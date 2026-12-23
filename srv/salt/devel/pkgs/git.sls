@@ -2,7 +2,7 @@
 
 {% if is_windows %}
 include:
-  - windows.bootstrap
+  - windows
 {% endif %}
 
 {{ install_pkgs('devel_git_pkgs', 'devel_git') }}
