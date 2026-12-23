@@ -1,6 +1,3 @@
-#
-# Common functions used by clone-gitrepos.bash only.
-# 
 # MUST BE SOURCED AFTER THE VARS ARE DEFINES:
 # TOPICS, BASE_URIS, DEST, AND CWD.
 

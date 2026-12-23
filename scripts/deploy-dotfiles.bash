@@ -16,24 +16,10 @@ set -u
 ###############################################################################
 
 readonly -a DIRS=(
-	.
-	.bashrc.d
 	.config/vifm
 )
 
 readonly -a DOTFILES_0=(
-	.bashrc
-	.bash_aliases
-	.vimrc
-)
-readonly -a DOTFILES_1=(
-	10ascii.bash
-	10findsrc.bash	
-	10prompt.bash	
-	10texlive.bash
-	10qr.bash
-)
-readonly -a DOTFILES_2=(
 	vifmrc
 )
 
