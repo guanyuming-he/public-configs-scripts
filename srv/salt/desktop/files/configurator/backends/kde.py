@@ -204,8 +204,7 @@ class KdeBackend:
 		self._apps_dir = data_home / "applications"
 		self._shortcuts_changed = False
 		self._launchers_changed = False
-		self._color_scheme_changed = False
-		self._color_scheme_applied = False
+		self._color_scheme_error = ""
 
 	# -- planning ---------------------------------------------------------
 
@@ -214,8 +213,7 @@ class KdeBackend:
 	) -> Plan:
 		self._shortcuts_changed = False
 		self._launchers_changed = False
-		self._color_scheme_changed = False
-		self._color_scheme_applied = False
+		self._color_scheme_error = ""
 		plan = Plan()
 		rc = _parse_rc(self._config_home / SHORTCUTS_RC)
 
@@ -266,12 +264,6 @@ class KdeBackend:
 		if color_scheme is not None:
 			name = "BreezeLight" if color_scheme == "light" else "BreezeDark"
 			plan.slots[_slot("kdeglobals", "General", "ColorScheme")] = name
-			plan.steps.append(
-				(
-					f"apply KDE color scheme {name}",
-					lambda name=name: self._apply_color_scheme(name),
-				)
-			)
 
 		delay = settings.get("input.key_repeat_delay_ms")
 		rate = settings.get("input.key_repeat_rate_hz")
@@ -337,10 +329,6 @@ class KdeBackend:
 				)
 		plan_pactl(plan, settings)
 
-	def _apply_color_scheme(self, name: str) -> None:
-		run("plasma-apply-colorscheme", name)
-		self._color_scheme_applied = True
-
 	@staticmethod
 	def _launcher(binding: Binding) -> str:
 		name = (binding.description or binding.id).replace("\\", "\\\\")
@@ -383,7 +371,16 @@ class KdeBackend:
 			return
 		rcfile, section, key = _split_slot(slot)
 		if rcfile == "kdeglobals" and section == "General" and key == "ColorScheme":
-			self._color_scheme_changed = True
+			# The tool writes the key itself, and does nothing if it is
+			# already set, so it must run before anything else writes it.
+			if value is not None:
+				try:
+					run("plasma-apply-colorscheme", value)
+					return
+				except RuntimeError as exc:
+					self._color_scheme_error = str(exc)
+			else:
+				self._color_scheme_error = "restored to unset"
 		groups = [a for g in section.split("][") for a in ("--group", g)]
 		command = [
 			first_tool("kwriteconfig6", "kwriteconfig5"),
@@ -398,18 +395,11 @@ class KdeBackend:
 
 	def commit(self) -> list[str]:
 		warnings = []
-		if self._color_scheme_changed and not self._color_scheme_applied:
-			try:
-				name = self.read(_slot("kdeglobals", "General", "ColorScheme"))
-				if name:
-					run("plasma-apply-colorscheme", name)
-				else:
-					warnings.append(
-						"kde: restored an unset color scheme; the live theme may "
-						"need a logout/login to return to its previous default"
-					)
-			except RuntimeError as exc:
-				warnings.append(f"kde: could not apply the color scheme: {exc}")
+		if self._color_scheme_error:
+			warnings.append(
+				"kde: color scheme not applied live, log in again "
+				f"({self._color_scheme_error})"
+			)
 		if self._launchers_changed:
 			try:
 				run(first_tool("kbuildsycoca6", "kbuildsycoca5"))

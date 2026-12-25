@@ -21,5 +21,5 @@ set completeopt+=noinsert
 " The semicolon makes Vim searches upwards in all parent dirs.
 set tags+=./tags;
 
-" ./lua/lspconfig.lua
-lua require('lspconfig')
+" ./lua/lsp_setup.lua
+lua require('lsp_setup')

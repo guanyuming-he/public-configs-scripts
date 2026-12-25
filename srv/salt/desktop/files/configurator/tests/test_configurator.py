@@ -292,10 +292,7 @@ def test_new_shared_settings_are_validated_and_planned():
 	kde_plan = kde.KdeBackend().plan([], config.settings)
 	assert kde_plan.slots["kcminputrc:[Mouse] DoubleClickInterval"] == "450"
 	assert kde_plan.slots["kdeglobals:[General] XftAntialias"] == "1"
-	assert any(
-		label == "apply KDE color scheme BreezeLight"
-		for label, _ in kde_plan.steps
-	)
+	assert kde_plan.slots["kdeglobals:[General] ColorScheme"] == "BreezeLight"
 	xfce_plan = xfce4.Xfce4Backend().plan([], config.settings)
 	assert xfce_plan.slots[
 		"xfconf:xsettings:/Net/DoubleClickTime"
@@ -483,3 +480,11 @@ def test_kde_reads_kconfig_escapes(tmp_path, monkeypatch):
 
 def test_windows_grave_hotkey_is_escaped():
 	assert windows._hotkey(parse_key("SUPER+GRAVE")) == "#``"
+
+
+def test_kde_color_scheme_is_applied_by_plasma_tool(monkeypatch):
+	calls = []
+	monkeypatch.setattr(kde, "run", lambda *args: calls.append(args))
+	backend = kde.KdeBackend()
+	backend.write("kdeglobals:[General] ColorScheme", "BreezeDark")
+	assert calls == [("plasma-apply-colorscheme", "BreezeDark")]

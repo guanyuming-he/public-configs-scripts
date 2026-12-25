@@ -87,6 +87,6 @@ git_repos_dir:
       - sls: devel.pkgs.git
     - user: {{ user }}
     - group: {{ user }}
-    - mode: 755
+    - mode: '0755'
     - makedirs: True
 {% endif %}

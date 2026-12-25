@@ -45,8 +45,8 @@ bash_rc_dir:
 {%- if not is_windows %}
     - user: {{ user }}
     - group: {{ user }}
-    - dir_mode: 700
-    - file_mode: 600
+    - dir_mode: '0700'
+    - file_mode: '0600'
 {%- endif %}
     - makedirs: True
     - clean: False
