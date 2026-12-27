@@ -2,7 +2,7 @@
 # by the grains (selected_states in map.jinja). Include order is not a
 # dependency; configuration states must require the package SLSs they need.
 
-{% from 'map.jinja' import is_windows, desktop, lists, selected_states %}
+{% from 'map.jinja' import is_windows, desktops, lists, selected_states %}
 
 include:
   - packages.essential
@@ -14,7 +14,7 @@ include:
   - shell.pkgs.bash
   - utility.gpg.pkgs
 {% endif %}
-{% if desktop != '' %}
+{% if desktops %}
   - desktop.pkgs.basic
 {% endif %}
 {% for state in selected_states %}

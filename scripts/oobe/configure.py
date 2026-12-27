@@ -67,11 +67,6 @@ def resolve_choices(d, groups, where):
 				"come from the state files, remove 'choices'"
 			)
 		values = list(groups[name])
-		# The desktop question explicitly offers a no-desktop path. It is a
-		# sentinel, not a state-group member, and map.jinja normalizes it to
-		# an empty desktop selection.
-		if name == "desktop.environment":
-			values.append("none")
 		d["choices"] = [
 			{"label": value, "value": value} for value in values
 		]
@@ -426,12 +421,7 @@ def parse_boolean(line, _d):
 
 
 def parse_choice(line, d):
-	value = _pick(line, d["choices"])["value"]
-	# "none" is a UI-only choice: omit the optional desktop grain so the
-	# dependent desktop.flavor question is skipped and Salt selects no DE.
-	if d["name"] == "desktop.environment" and value == "none":
-		return None
-	return value
+	return _pick(line, d["choices"])["value"]
 
 
 def parse_multi_choice(line, d):

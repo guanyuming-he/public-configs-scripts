@@ -1,4 +1,4 @@
-{% from "map.jinja" import is_windows, desktop, grain_warnings %}
+{% from "map.jinja" import is_windows, desktops, grain_warnings %}
 
 {% if grain_warnings %}
 grain_warnings:
@@ -13,6 +13,6 @@ include:
   - utility
   - shell
   - devel
-{% if desktop != '' %}
+{% if desktops %}
   - desktop
 {% endif %}

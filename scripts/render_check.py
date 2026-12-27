@@ -27,7 +27,7 @@ from common import discover_groups, nest_grains  # noqa: E402
 
 # Salt 3008 reports these itself; 3007 renders them without complaint.
 REQUISITES = ("require", "watch", "onchanges", "onfail", "prereq")
-DESKTOP = "desktop.environment"  # a single choice, unlike the other groups
+DESKTOP = "desktop.environment"
 SYSTEM = {"system.timezone": "Etc/UTC", "system.locale": "en_US.UTF-8"}
 
 
@@ -37,16 +37,16 @@ def scenarios(full):
 		"os_family": "Debian",
 		"main_user": os.environ.get("SUDO_USER") or getpass.getuser(),
 	}
-	everything = {k: v for k, v in groups.items() if k != DESKTOP}
+	desktops = groups[DESKTOP]
 
 	yield "linux, nothing selected", linux
-	for desktop in groups[DESKTOP]:
-		choice = nest_grains({**everything, **SYSTEM, DESKTOP: desktop})
-		yield f"linux, everything, {desktop}", {**linux, **choice}
+	for choice in [*([d] for d in desktops), desktops]:
+		grains = nest_grains({**groups, **SYSTEM, DESKTOP: choice})
+		yield f"linux, everything, {'+'.join(choice)}", {**linux, **grains}
 	yield (
 		"windows, everything",
 		{
-			**nest_grains({**everything, **SYSTEM}),
+			**nest_grains({**groups, **SYSTEM}),
 			"os_family": "Windows",
 			"main_user": "check",
 			"oobe_preview": True,
@@ -56,8 +56,7 @@ def scenarios(full):
 		return
 	for group, values in groups.items():
 		for value in values:
-			choice = value if group == DESKTOP else [value]
-			grains = {**linux, **nest_grains({group: choice})}
+			grains = {**linux, **nest_grains({group: [value]})}
 			yield f"linux, {group}={value}", grains
 
 

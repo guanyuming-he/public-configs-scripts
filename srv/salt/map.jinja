@@ -67,12 +67,10 @@
 {% endfor %}
 {% endfor %}
 
-{# Windows always has a desktop: the desktop app groups install there. #}
-{% set desktop_environment = lists['desktop.environment'] %}
-{% if desktop_environment | length > 1 %}
-{% do raise("Grain 'desktop.environment' takes one value, not " ~ desktop_environment | join(', ')) %}
-{% endif %}
-{% set desktop = 'windows' if is_windows else (desktop_environment[0] if desktop_environment and desktop_environment[0] != 'none' else '') %}
+{# Linux may have several desktop environments, each installed and configured.
+   Windows always has its one: the desktop app groups install there. 'none' is
+   what older grains files use for no desktop. #}
+{% set desktops = ['windows'] if is_windows else lists['desktop.environment'] | reject('equalto', 'none') | list %}
 {% set desktop_flavor = salt['grains.get']('desktop.flavor', 'standard', delimiter='.') or 'standard' %}
 {% if desktop_flavor not in ['minimal', 'standard', 'full'] %}
 {% do raise("Unknown value '" ~ desktop_flavor ~ "' in grain desktop.flavor (known: minimal, standard, full)") %}

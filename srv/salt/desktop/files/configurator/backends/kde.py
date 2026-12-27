@@ -410,7 +410,8 @@ class KdeBackend:
 				run(
 					"systemctl",
 					"--user",
-					"restart",
+					# Not "restart": that would start it in another desktop.
+					"try-restart",
 					"plasma-kglobalaccel.service",
 				)
 			except RuntimeError as exc:

@@ -3,10 +3,12 @@
   "grains": [
     {
       "name": "desktop.environment",
-      "type": "choice",
-      "prompt": "Which desktop environment do you use?",
+      "type": "multi_choice",
+      "prompt": "Which desktop environments do you use?",
       "description": "Selects desktop-specific configuration. Type 'none' on a machine without a desktop. Windows always has one.",
-      "default": "xfce",
+      "default": [
+        "xfce"
+      ],
       "when": {
         "platform": "linux"
       }
