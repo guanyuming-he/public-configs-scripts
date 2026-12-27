@@ -35,7 +35,7 @@
       "default": "standard",
       "when": {
         "grain": "desktop.environment",
-        "is_set": true
+        "contains": "xfce"
       }
     },
     {

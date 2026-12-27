@@ -386,16 +386,25 @@ def _check_desktop(salt_root, groups, categories, definitions):
 					f"desktop environment {env!r} has no configuration state desktop/{env}.sls",
 				)
 			)
-	flavor = definitions.get("desktop.flavor")
-	if flavor is not None and _values(flavor) != flavors:
-		findings.append(
-			Finding(
-				"WARNING",
-				"DESKTOP003",
-				"desktop.flavor choices differ from the flavors map.jinja accepts",
-				tuple(sorted(_values(flavor) ^ flavors)),
+	for env in groups.get("desktop.environment", []):
+		flavor = definitions.get(f"desktop.flavor.{env}")
+		if flavor is None:
+			findings.append(
+				Finding(
+					"ERROR",
+					"DESKTOP003",
+					f"desktop environment {env!r} has no flavor question",
+				)
 			)
-		)
+		elif _values(flavor) != flavors:
+			findings.append(
+				Finding(
+					"WARNING",
+					"DESKTOP004",
+					f"desktop.flavor.{env} choices differ from the flavors map.jinja accepts",
+					tuple(sorted(_values(flavor) ^ flavors)),
+				)
+			)
 	return findings
 
 

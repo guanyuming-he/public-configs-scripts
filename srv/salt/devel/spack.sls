@@ -1,7 +1,7 @@
 {% from 'map.jinja' import user, home %}
 
 include:
-  - devel.roles.spack
+  - devel.pkg_mgrs.spack
   - devel.git
 
 spack:
@@ -11,7 +11,7 @@ spack:
     - user: {{user}}
     - rev: v1.1.1
     - require:
-      - sls: devel.roles.spack
+      - sls: devel.pkg_mgrs.spack
       - sls: devel.git
 
 spack_files:

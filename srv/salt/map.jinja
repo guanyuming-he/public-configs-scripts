@@ -291,8 +291,8 @@
    OSes. What a name means on this OS is decided by pkg_map above.
    devel_build, devel_debug, devel_c++ and devel_fortran also receive the
    packages of the selected toolchain(s), see toolchain_defs below.
-   The desktop.flavor grain picks <desktop>_<flavor>; XFCE has nothing above
-   standard, so its full equals standard. #}
+   Each desktop.flavor.<desktop> grain picks that desktop's <desktop>_<flavor>
+   package category; XFCE has nothing above standard, so full equals standard. #}
 {% set categories = {
   'essential': ['bash', 'make', 'gcc', 'python_jsonschema', 'locales'],
 
@@ -488,6 +488,14 @@
 
   `unless` is only applied on non-Windows systems.
 #}
+{% macro desktop_flavor(desktop) -%}
+{%- set flavor = salt['grains.get']('desktop.flavor.' ~ desktop, 'standard', delimiter='.') or 'standard' -%}
+{%- if flavor not in ['minimal', 'standard', 'full'] -%}
+{%- do raise("Unknown value '" ~ flavor ~ "' in grain desktop.flavor." ~ desktop ~ " (known: minimal, standard, full)") -%}
+{%- endif -%}
+{{- flavor -}}
+{%- endmacro %}
+
 {% macro install_pkgs(state_id, category, unless=none) -%}
 {%- if category not in resolved -%}
 {%- do raise('Unknown package category: ' ~ category) -%}

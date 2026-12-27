@@ -2,9 +2,9 @@
 
 {% from "map.jinja" import user, home %}
 
-# gpg: the public key for TeXLive. devel.roles.texlive: curl and perl.
+# gpg: the public key for TeXLive. devel.pkg_mgrs.texlive: curl and perl.
 include:
-  - devel.roles.texlive
+  - devel.pkg_mgrs.texlive
   - utility.gpg
 
 tl_working_dir:
@@ -28,5 +28,5 @@ install_tl:
       su -l {{user}} -c "command -v tlmgr >/dev/null 2>&1"
   - require:
     - file: tl_working_dir
-    - sls: devel.roles.texlive
+    - sls: devel.pkg_mgrs.texlive
     - sls: utility.gpg

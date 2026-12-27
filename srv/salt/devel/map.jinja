@@ -2,9 +2,9 @@
 
 {% from 'map.jinja' import lists %}
 
-{# Roles with a configuration state, devel/<role>.sls. None of them is ported
-   to Windows yet, so there such a role is skipped completely. #}
-{% set role_configs = ['texlive', 'spack'] %}
+{# Package managers with a configuration state, devel/<pkg_mgr>.sls. None
+   of them is ported to Windows yet, so they are skipped there. #}
+{% set pkg_mgr_configs = ['texlive', 'spack'] %}
 
 {% set editor_cmds = {'nvim': 'nvim', 'vim': 'vim', 'emacs': 'emacs'} %}
 

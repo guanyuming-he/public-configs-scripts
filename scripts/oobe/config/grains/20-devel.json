@@ -7,9 +7,9 @@
       "prompt": "Which programming languages and toolchains do you need?"
     },
     {
-      "name": "devel.roles",
+      "name": "devel.pkg_mgrs",
       "type": "multi_choice",
-      "prompt": "Which development environments and special tools do you need?"
+      "prompt": "Which package managers and package-management environments do you need?"
     },
     {
       "name": "devel.categories",
@@ -42,7 +42,7 @@
             "is_set": true
           },
           {
-            "grain": "devel.roles",
+            "grain": "devel.pkg_mgrs",
             "is_set": true
           },
           {
