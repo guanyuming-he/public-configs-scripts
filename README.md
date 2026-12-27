@@ -54,6 +54,13 @@ weaknesses for certain situations. In particular,
 5. Cross-platform: the same data describes all my OSes. What an OS can't do is
    skipped with a warning, never a failure.
 
+Before deploying changes, run ./scripts/check.bash (--all for every grain
+choice). It also needs pytest.
+
+Remote access software (SSH, VNC, ...) is for servers only, and skipped unless
+you set the grain by hand:
+salt-call --local grains.setval security '{allow_remote_access: true}'
+
 # Architecture
 
 ## SaltStack for OS
@@ -132,6 +139,9 @@ grains.get('devel')['languages'] has 'python'.
 Such leaf files only install packages. Configurations are states in the
 directories that have an init.sls (e.g. ./srv/salt/devel/git.sls), and they
 require the packages they need.
+
+Such a leaf file only sets its state_id and category, then includes
+./srv/salt/package.jinja.
 
 Package names are logical. ./srv/salt/map.jinja and map_windows.jinja translate
 them for each OS.

@@ -9,18 +9,6 @@ include:
   - packages.essential
 
 
-xfce_launch_or_focus_script:
-  file.managed:
-    - name: {{home}}/bin/xfce/launch-or-focus.bash
-    - require:
-      - sls: desktop.environment.xfce
-    - source: salt://desktop/files/scripts/launch-or-focus.sh
-    - user: {{user}}
-    - group: {{user}}
-    - mode: '0700'
-    - dir_mode: '0700'
-    - makedirs: True
-
 setup_xfce:
   cmd.run:
     - cwd: {{home}}/.local/opt
@@ -31,7 +19,7 @@ setup_xfce:
     # xfce4.json next to common.json is merged in automatically.
     - name: >
         python3 -m desktop-configurator apply --backend xfce4
-        ./desktop-configurator/examples/common.json
+        ./desktop-configurator/config/common.json
     - require:
       - sls: desktop.configurator
       - sls: desktop.environment.xfce

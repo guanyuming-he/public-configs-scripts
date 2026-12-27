@@ -227,6 +227,10 @@ def _set_sound(volume: int | None, muted: bool | None) -> None:
 		endpoint.SetMute(int(muted), None)
 
 
+def _elevated() -> bool:
+	return os.name == "nt" and bool(ctypes.windll.shell32.IsUserAnAdmin())
+
+
 class WindowsBackend:
 	name = "windows"
 	capabilities = frozenset({*AHK_ACTIONS, "application.launch", *SETTINGS})
@@ -252,6 +256,7 @@ class WindowsBackend:
 			os.environ.get("AUTOHOTKEY_EXE"),
 			shutil.which("AutoHotkey64.exe"),
 			shutil.which("AutoHotkey.exe"),
+			str(program_files / "AutoHotkey" / "v2" / "AutoHotkey64.exe"),
 			str(program_files / "AutoHotkey" / "v2" / "AutoHotkey.exe"),
 		]
 		self._ahk = next(
@@ -427,7 +432,13 @@ class WindowsBackend:
 				ctypes.byref(result),
 			):
 				warnings.append("windows: WM_SETTINGCHANGE broadcast failed")
-		if self._script_changed and self._ahk:
+		if self._script_changed and self._ahk and _elevated():
+			# AutoHotkey would pass admin rights to everything it launches.
+			warnings.append(
+				"windows: shortcuts take effect at next login "
+				"(AutoHotkey is not started elevated)"
+			)
+		elif self._script_changed and self._ahk:
 			# #SingleInstance Force makes the new instance replace the old.
 			subprocess.Popen([self._ahk, str(self._script)], close_fds=True)
 		return warnings

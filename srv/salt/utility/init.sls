@@ -6,4 +6,7 @@ include:
 {% if 'terminal' in lists['utility.pkgs'] %}
   - utility.vifm
 {% endif %}
+{% if 'search' in lists['utility.pkgs'] %}
+  - utility.search
+{% endif %}
 {% endif %}

@@ -4,15 +4,17 @@ Describe your desktop once, apply it on KDE, XFCE or Windows.
 Anything a desktop cannot do is skipped with a warning.
 
 ```
-python -m configurator validate configurator/examples/common.json
-python -m configurator apply configurator/examples/common.json --backend kde --dry-run
-python -m configurator apply configurator/examples/common.json --backend kde
+python -m configurator validate configurator/config/common.json
+python -m configurator list configurator/config/common.json --backend kde
+python -m configurator apply configurator/config/common.json --backend kde --dry-run
+python -m configurator apply configurator/config/common.json --backend kde
 ```
 
 (run from the directory that contains the `configurator` package)
 
 Salt installs it as `~/.local/opt/desktop-configurator` and applies it to the
-running session (KDE, XFCE).
+running session (KDE, XFCE). On Windows it applies when Salt is run by
+main_user; shortcuts then start at the next login.
 
 ## Files
 

@@ -48,3 +48,21 @@ ascii_erase() {
 	fi
 }
 
+# List the files under a directory with bytes other than printable ASCII, tab,
+# LF and CR. Files containing NUL (binaries, but also UTF-16) and .git are
+# skipped. Fails if any file is listed.
+ascii_check_dir() {
+	local dir=${1:-.} status=0
+	if ! [[ -d "$dir" ]]; then
+		echo "$dir cannot be accessed as a directory."
+		return 1
+	fi
+
+	LC_ALL=C grep -rlI --exclude-dir=.git -e $'[^\t\r -~]' -- "$dir" ||
+		status=$?
+	case $status in
+	0) return 1 ;;
+	1) echo "Yes." ;;
+	*) return "$status" ;;
+	esac
+}

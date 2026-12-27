@@ -1,8 +1,2 @@
-{% from 'map.jinja' import install_pkgs, is_windows %}
-
-{% if is_windows %}
-include:
-  - windows
-{% endif %}
-
-{{ install_pkgs('desktop_app_graphics_pkgs', 'desktop_graphics') }}
+{% set state_id, category = 'desktop_app_graphics_pkgs', 'desktop_graphics' %}
+{% include 'package.jinja' %}

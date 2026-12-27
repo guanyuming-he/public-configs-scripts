@@ -45,10 +45,10 @@
   'python_tinycss2': None,
   'calibre': 'calibre',
   'evince': 'sumatrapdf',
-  'wmctrl': None,
   'qrencode': None,
   'imagemagick': None,
   'vifm': None,
+  'locales': None,
 }) %}
 
 {# Shell and basic utilities. Git for Windows provides Git Bash with bash,
@@ -147,6 +147,7 @@
   'windows_terminal': 'microsoft-windows-terminal',
   'sysinternals': 'sysinternals',
   'powertoys': 'powertoys',
+  'autohotkey': 'autohotkey.install',
 }) %}
 
 {# Additional categories. A missing name (tmux, valgrind, ...) is reported. #}
@@ -202,4 +203,15 @@
 {% set windows_category_overrides = {
   'essential': ['bash', 'make', 'python'],
   'devel_debug': ['strace', 'ltrace'],
+} %}
+
+{# Chocolatey id -> a command that shows the software is already installed, by
+   any means. If it is on PATH, the package is not installed again. Not for
+   commands Windows ships itself (tree, tar, ssh), nor the Store's `python`. #}
+{% set windows_commands = {
+  'git': 'git', 'python': 'py', 'make': 'make', 'cmake': 'cmake',
+  'ninja': 'ninja', 'curl': 'curl', 'wget': 'wget', '7zip': '7z',
+  'nmap': 'nmap', 'ripgrep': 'rg', 'fd': 'fd', 'fzf': 'fzf', 'bat': 'bat',
+  'jq': 'jq', 'vim': 'vim', 'neovim': 'nvim', 'gh': 'gh', 'golang': 'go',
+  'openjdk': 'javac', 'nodejs': 'node', 'rustup.install': 'rustup',
 } %}

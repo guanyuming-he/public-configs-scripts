@@ -38,7 +38,12 @@ BUILTIN_GRAINS = {
 	"serialnumber", "biosversion", "biosreleasedate", "pythonversion",
 }  # fmt: skip
 INTERNAL_GRAINS = {"oobe_preview"}
-EXTERNAL_GRAINS = {"devel.git.config", "packages.override"}
+# security.allow_remote_access is left out of OOBE on purpose.
+EXTERNAL_GRAINS = {
+	"devel.git.config",
+	"packages.override",
+	"security.allow_remote_access",
+}
 GRAIN_PATH = r"[a-z][a-z0-9_]*(?:[.:][a-z][a-z0-9_]*)*"
 # Grain access patterns. A small static recognizer, not a Jinja parser.
 # Dynamic access (a variable instead of a literal) is invisible to it; the

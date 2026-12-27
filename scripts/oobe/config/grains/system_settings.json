@@ -1,0 +1,24 @@
+{
+  "title": "Locale and time",
+  "grains": [
+    {
+      "name": "system.timezone",
+      "type": "string",
+      "prompt": "Which time zone?",
+      "description": "IANA name, such as America/New_York. Leave empty to keep the current one.",
+      "pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$",
+      "max_length": 64
+    },
+    {
+      "name": "system.locale",
+      "type": "string",
+      "prompt": "Which system locale?",
+      "description": "Such as en_US.UTF-8. Leave empty to keep the current one.",
+      "pattern": "^[a-z]{2,3}_[A-Z]{2}\\.UTF-8$",
+      "max_length": 32,
+      "when": {
+        "platform": "linux"
+      }
+    }
+  ]
+}

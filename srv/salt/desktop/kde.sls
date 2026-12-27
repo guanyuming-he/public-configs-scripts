@@ -18,7 +18,7 @@ setup_kde:
     # kde.json next to common.json is merged in automatically.
     - name: >
         python3 -m desktop-configurator apply --backend kde
-        ./desktop-configurator/examples/common.json
+        ./desktop-configurator/config/common.json
     - require:
       - sls: desktop.configurator
       - sls: desktop.environment.kde

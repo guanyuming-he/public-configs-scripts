@@ -1,8 +1,2 @@
-{% from 'map.jinja' import install_pkgs, is_windows %}
-
-{% if is_windows %}
-include:
-  - windows
-{% endif %}
-
-{{ install_pkgs('edit_vim_pkgs', 'edit_vim') }}
+{% set state_id, category = 'edit_vim_pkgs', 'edit_vim' %}
+{% include 'package.jinja' %}

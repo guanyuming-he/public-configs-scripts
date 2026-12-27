@@ -18,6 +18,17 @@ def _paths(common: str, backend: str, overlay: str | None) -> list[Path]:
 	return paths
 
 
+def _show(config) -> None:
+	print("shortcuts:")
+	for shortcut in config.shortcuts:
+		parts = [str(shortcut.key), shortcut.action]
+		parts += [f"{k}={v}" for k, v in shortcut.parameters.items()]
+		print("  " + "  ".join(parts))
+	print("settings:")
+	for name, value in sorted(config.settings.items()):
+		print(f"  {name} = {value}")
+
+
 def main(argv: list[str] | None = None) -> int:
 	parser = argparse.ArgumentParser(
 		description="Validate or apply a desktop configuration. "
@@ -39,6 +50,12 @@ def main(argv: list[str] | None = None) -> int:
 		action="store_true",
 		help="show what would change without changing anything",
 	)
+	show = sub.add_parser(
+		"list", help="show the merged shortcuts and settings for one backend"
+	)
+	show.add_argument("config", help="unified configuration JSON")
+	show.add_argument("--backend", required=True, choices=BACKEND_NAMES)
+	show.add_argument("--overlay", help="overlay JSON (default: <backend>.json)")
 	args = parser.parse_args(argv)
 
 	if args.command == "validate":
@@ -57,6 +74,15 @@ def main(argv: list[str] | None = None) -> int:
 				f"{len(paths)} file(s))"
 			)
 		return status
+
+	if args.command == "list":
+		try:
+			config = load(*_paths(args.config, args.backend, args.overlay))
+		except ConfigurationError as exc:
+			print(exc, file=sys.stderr)
+			return 2
+		_show(config)
+		return 0
 
 	try:
 		config = load(*_paths(args.config, args.backend, args.overlay))

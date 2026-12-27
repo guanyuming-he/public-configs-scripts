@@ -1,8 +1,2 @@
-{% from 'map.jinja' import install_pkgs, is_windows %}
-
-{% if is_windows %}
-include:
-  - windows
-{% endif %}
-
-{{ install_pkgs('desktop_basic_apps', 'desktop_basic') }}
+{% set state_id, category = 'desktop_basic_apps', 'desktop_basic' %}
+{% include 'package.jinja' %}

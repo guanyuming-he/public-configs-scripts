@@ -10,12 +10,33 @@
 
 set -euo pipefail
 
+# --missing: print only the libraries ldconfig does not know; fail if any.
+MISSING_ONLY=0
+if [[ "${1:-}" == "--missing" ]]; then
+	MISSING_ONLY=1
+	shift
+fi
+
 TARGET="${1:-}"
 
 if [[ ! -f "$TARGET" ]]; then
 	echo "Error: target file not found: $TARGET"
-	echo "Usage: $0 target"
+	echo "Usage: $0 [--missing] target"
 	exit 1
+fi
+
+if ((MISSING_ONLY)); then
+	# Not in a pipeline, so that a readelf failure is not taken as success.
+	dynamic=$(readelf -d "$TARGET")
+	known=$(/sbin/ldconfig -p | awk '{print $1}')
+	status=0
+	while read -r lib; do
+		if [[ -n "$lib" ]] && ! grep -qxF -- "$lib" <<<"$known"; then
+			echo "$lib"
+			status=1
+		fi
+	done < <(sed -nE 's/.*\(NEEDED\).*\[(.*)\]/\1/p' <<<"$dynamic")
+	exit "$status"
 fi
 
 echo "== Extracting NEEDED entries from $TARGET =="

@@ -1,8 +1,2 @@
-{% from 'map.jinja' import install_pkgs, is_windows %}
-
-{% if is_windows %}
-include:
-  - windows
-{% endif %}
-
-{{ install_pkgs('utility_backup_pkgs', 'utility_backup') }}
+{% set state_id, category = 'utility_backup_pkgs', 'utility_backup' %}
+{% include 'package.jinja' %}

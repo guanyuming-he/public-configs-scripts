@@ -1,0 +1,10 @@
+{# Body of a package state. The including .sls sets state_id and category,
+   and optionally unless (see install_pkgs in map.jinja). #}
+{% from 'map.jinja' import install_pkgs, is_windows %}
+
+{% if is_windows %}
+include:
+  - windows
+{% endif %}
+
+{{ install_pkgs(state_id, category, unless=unless | default(none)) }}

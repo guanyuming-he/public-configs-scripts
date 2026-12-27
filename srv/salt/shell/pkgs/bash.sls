@@ -1,8 +1,2 @@
-{% from 'map.jinja' import install_pkgs, is_windows %}
-
-{% if is_windows %}
-include:
-  - windows
-{% endif %}
-
-{{ install_pkgs('bash_pkg', 'shell_bash') }}
+{% set state_id, category = 'bash_pkg', 'shell_bash' %}
+{% include 'package.jinja' %}

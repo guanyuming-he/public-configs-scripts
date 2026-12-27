@@ -1,4 +1,4 @@
-{% from 'map_windows.jinja' import windows_pkg_map, windows_category_overrides %}
+{% from 'map_windows.jinja' import windows_pkg_map, windows_category_overrides, windows_commands %}
 
 {% set os_fam = grains.os_family %}
 {% set is_windows = os_fam == 'Windows' %}
@@ -128,10 +128,10 @@
     'python_tinycss2': 'python3-tinycss2',
     'calibre': 'calibre',
     'evince': 'evince',
-    'wmctrl': 'wmctrl',
     'qrencode': 'qrencode',
     'imagemagick': 'imagemagick',
     'vifm': 'vifm',
+    'locales': 'locales',
 
     'bash': 'bash',
     'bash_completion': 'bash-completion',
@@ -296,16 +296,17 @@
    The desktop.flavor grain picks <desktop>_<flavor>; XFCE has nothing above
    standard, so its full equals standard. #}
 {% set categories = {
-  'essential': ['bash', 'make', 'gcc', 'python_jsonschema'],
+  'essential': ['bash', 'make', 'gcc', 'python_jsonschema', 'locales'],
 
-  'xfce_minimal': ['xfce4-base', 'wmctrl'],
-  'xfce_standard': ['xfce4-base', 'xfce4-additional', 'wmctrl'],
-  'xfce_full': ['xfce4-full', 'wmctrl'],
+  'xfce_minimal': ['xfce4-base'],
+  'xfce_standard': ['xfce4-base', 'xfce4-additional'],
+  'xfce_full': ['xfce4-full'],
   'kde_minimal': ['kde-plasma'],
   'kde_standard': ['kde-standard'],
   'kde_full': ['kde-full'],
 
   'desktop_basic': ['firefox', 'thunderbird', 'keepassxc', 'vlc', 'python_jsonschema', 'powertoys',
+    'autohotkey',
     'qrencode', 'imagemagick'],
   'desktop_graphics': ['gimp', 'inkscape', 'pstoedit', 'python_tinycss2'],
   'desktop_document': ['calibre', 'evince'],
@@ -391,6 +392,21 @@
 {% do raise('None of the toolchains in grain devel.toolchain (' ~ tc_selected | join(', ') ~ ') is available on ' ~ os_fam) %}
 {% endif %}
 
+{# Software that lets the machine take, or make, remote connections is only
+   installed when grain security.allow_remote_access is the boolean true. This
+   is for servers. The guard sees OS package names, so packages.extra and
+   packages.override cannot get around it. It does not see dependencies. #}
+{% set allow_remote = salt['grains.get']('security.allow_remote_access', False, delimiter='.') is sameas true %}
+{% set remote_access = [
+  'openssh-server', 'openssh-client', 'openssh', 'ssh', 'dropbear',
+  'dropbear-bin', 'telnetd', 'inetutils-telnetd', 'xrdp', 'x11vnc',
+  'tigervnc-standalone-server', 'tightvncserver', 'wayvnc', 'krfb', 'vino',
+  'gnome-remote-desktop', 'cockpit', 'tailscale',
+  'tightvnc', 'ultravnc', 'tigervnc', 'realvnc', 'vnc-connect', 'anydesk',
+  'anydesk.install', 'teamviewer', 'rustdesk', 'radmin.server',
+] %}
+{% set blocked = {} %}
+
 {# Resolve every category for this OS.
      resolved[category] -> [{'name': ..., 'version': ..., 'opts': ...}, ...]
      skipped[category]  -> logical names deliberately unavailable here (None)
@@ -407,6 +423,7 @@
 {% endfor %}
 {% endif %}
 {% set ents = [] %}
+{% set block = [] %}
 {% set skip = [] %}
 {% set seen = [] %}
 {% for n in names %}
@@ -422,6 +439,9 @@
 {% for it in items %}
 {% set d = {'name': it} if it is string else it %}
 {% set version = d.get('version') %}
+{% if not allow_remote and d['name'].split(':')[0] | lower in remote_access %}
+{% if d['name'] not in block %}{% do block.append(d['name']) %}{% endif %}
+{% else %}
 {% if version %}
 {% if d['name'] in pins and pins[d['name']] != version %}
 {% do raise("Conflicting versions for package '" ~ d['name'] ~ "': " ~ pins[d['name']] ~ ' and ' ~ version) %}
@@ -432,12 +452,14 @@
 {% do seen.append(d['name']) %}
 {% do ents.append(d) %}
 {% endif %}
+{% endif %}
 {% endfor %}
 {% endif %}
 {% endif %}
 {% endfor %}
 {% do resolved.update({cat: ents}) %}
 {% do skipped.update({cat: skip}) %}
+{% do blocked.update({cat: block}) %}
 {% endfor %}
 
 {# Grain values nothing would act on: the group values collected above, and
@@ -473,6 +495,11 @@
 {%- do raise('Unknown package category: ' ~ category) -%}
 {%- endif -%}
 {%- set entries = resolved[category] -%}
+{%- if blocked[category] %}
+{{ state_id }}_blocked:
+  test.show_notification:
+    - text: {{ ('WARNING: remote access software not installed (see security.allow_remote_access): ' ~ blocked[category] | join(', ')) | json }}
+{%- endif %}
 {%- set skipped_names = skipped[category] | list %}
 {%- if apt_lists and entries %}
 {%- set output = salt['cmd.run'](['apt-cache', 'policy'] + (entries | map(attribute='name') | list), python_shell=False, env={'LC_ALL': 'C'}) %}
@@ -487,6 +514,18 @@
 {%- set entries = entries | selectattr('name', 'in', found) | list %}
 {%- endif %}
 {%- if is_windows %}
+{%- set present = [] %}
+{%- if not preview %}
+{%- for e in entries if not e.get('version') and e['name'] in windows_commands %}
+{%- if salt['cmd.which'](windows_commands[e['name']]) %}{% do present.append(e['name']) %}{% endif %}
+{%- endfor %}
+{%- endif %}
+{%- if present %}
+{%- set entries = entries | rejectattr('name', 'in', present) | list %}
+{{ state_id }}_present:
+  test.show_notification:
+    - text: {{ ('Already installed, left alone: ' ~ present | join(', ')) | json }}
+{%- endif %}
 {%- for e in entries %}
 {{ state_id }}__{{ e['name'] }}:
   chocolatey.installed:

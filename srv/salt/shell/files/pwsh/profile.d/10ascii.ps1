@@ -27,3 +27,22 @@ function ascii_erase([string]$Path) {
     $r = Get-AsciiSplit $Path
     if ($r) { [IO.File]::WriteAllBytes($r.Path, $r.Good.ToArray()) }
 }
+
+# Like ascii_check_dir in 10ascii.bash.
+function ascii_check_dir([string]$Path = '.') {
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+        Write-Error "$Path cannot be accessed as a directory."
+        return
+    }
+    $found = $false
+    Get-ChildItem -LiteralPath $Path -Recurse -File -Force |
+        Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } |
+        ForEach-Object {
+            $r = Get-AsciiSplit $_.FullName
+            if ($r -and $r.Bad.Count -and -not $r.Bad.Contains([byte]0)) {
+                $found = $true
+                $_.FullName
+            }
+        }
+    if (-not $found) { 'Yes.' }
+}

@@ -445,6 +445,18 @@ def test_windows_commit_continues_after_theme_broadcast_failure(monkeypatch):
 
 
 
+def test_windows_commit_does_not_start_ahk_elevated(monkeypatch):
+	backend = object.__new__(windows.WindowsBackend)
+	backend._theme_changed = False
+	backend._script_changed = True
+	backend._ahk = "AutoHotkey.exe"
+	launched = []
+	monkeypatch.setattr(windows, "_elevated", lambda: True)
+	monkeypatch.setattr(windows.subprocess, "Popen", launched.append)
+	assert "next login" in backend.commit()[0]
+	assert not launched
+
+
 def test_xfce_resolution_is_skipped_on_wayland(monkeypatch):
 	monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
 	plan = xfce4.Xfce4Backend().plan([], {
@@ -488,3 +500,12 @@ def test_kde_color_scheme_is_applied_by_plasma_tool(monkeypatch):
 	backend = kde.KdeBackend()
 	backend.write("kdeglobals:[General] ColorScheme", "BreezeDark")
 	assert calls == [("plasma-apply-colorscheme", "BreezeDark")]
+
+
+def test_list_shows_merged_overlay(capsys):
+	from configurator.cli import main
+
+	common = Path(__file__).parents[1] / "config" / "common.json"
+	assert main(["list", str(common), "--backend", "kde"]) == 0
+	out = capsys.readouterr().out
+	assert "SUPER+E" in out and "settings:" in out
