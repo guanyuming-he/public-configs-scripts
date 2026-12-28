@@ -6,9 +6,14 @@ if ! [[ ${PATH} == *texlive* ]]; then
 		[[ -d $_d ]] && _tex=$_d
 	done
 	if [[ -n $_tex ]]; then
-		export PATH="${_tex}/bin/x86_64-linux:${PATH}"
+		# The binaries are in a directory named after the platform.
+		_bin="${_tex}/bin/$(uname -m)-linux"
+		if ! [[ -d $_bin ]]; then
+			for _bin in "${_tex}"/bin/*; do break; done
+		fi
+		export PATH="${_bin}:${PATH}"
 		export MANPATH="${_tex}/texmf-dist/doc/man:${MANPATH}"
 		export INFOPATH="${_tex}/texmf-dist/doc/info:${INFOPATH}"
 	fi
-	unset _tex _d
+	unset _tex _d _bin
 fi

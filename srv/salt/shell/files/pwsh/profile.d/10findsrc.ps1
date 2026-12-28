@@ -2,8 +2,8 @@
 function findsrc {
     $known = @{
         bash = 'sh', 'bash'; sh = 'sh'; c = 'c', 'h'; coq = 'v'; rocq = 'v'
-        'c++' = 'c', 'h', 'cc', 'hh', 'cpp', 'hpp'; cpp = 'c', 'h', 'cc', 'hh', 'cpp', 'hpp'
-        cu = 'c', 'h', 'cc', 'hh', 'cpp', 'hpp'; cuda = 'c', 'h', 'cc', 'hh', 'cpp', 'hpp'
+        'c++' = 'c', 'h', 'cc', 'hh', 'cpp', 'hpp', 'cxx', 'hxx'; cpp = 'c', 'h', 'cc', 'hh', 'cpp', 'hpp', 'cxx', 'hxx'
+        cu = 'c', 'h', 'cc', 'hh', 'cpp', 'hpp', 'cxx', 'hxx', 'cu', 'cuh'; cuda = 'c', 'h', 'cc', 'hh', 'cpp', 'hpp', 'cxx', 'hxx', 'cu', 'cuh'
         go = 'go'; java = 'java'; ml = 'ml', 'mli'; ocaml = 'ml', 'mli'; py = 'py', 'pyw'; python = 'py', 'pyw'
         rs = 'rs'; rust = 'rs'; tex = 'tex'; latex = 'tex'
     }

@@ -29,7 +29,8 @@ DOC_DIR := /usr/share/doc
 
 # Allows users to pass dl options
 DL ?= curl -fL
-PROXY ?= socks5h://127.0.0.1:6789
+# Empty by default. Set it if needed, e.g. PROXY=socks5h://127.0.0.1:6789
+PROXY ?=
 
 # Pkg records
 as			:= https://sourceware.org/binutils/docs/as.html as.html

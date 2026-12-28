@@ -9,8 +9,8 @@ findsrc() {
 			bash) exts+=(sh bash) ;;
 			c) exts+=(c h) ;;
 			coq|rocq) exts+=(v) ;;
-			c++|cpp) exts+=(c h cc hh cpp hpp) ;;
-			cu|cuda) exts+=(c h cc hh cpp hpp) ;;
+			c++|cpp) exts+=(c h cc hh cpp hpp cxx hxx) ;;
+			cu|cuda) exts+=(c h cc hh cpp hpp cxx hxx cu cuh) ;;
 			go) exts+=(go) ;;
 			java) exts+=(java) ;;
 			ml|ocaml) exts+=(ml mli) ;;
