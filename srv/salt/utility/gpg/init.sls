@@ -1,5 +1,8 @@
 {% from "map.jinja" import user, home %}
 
+include:
+  - utility.gpg.pkgs
+
 gpg_dir:
   file.recurse:
     - name: {{home}}/.gnupg

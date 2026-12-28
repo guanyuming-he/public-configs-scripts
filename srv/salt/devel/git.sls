@@ -5,6 +5,9 @@
 {% from "map.jinja" import user, home, is_windows %}
 {% from "devel/map.jinja" import git %}
 
+include:
+  - devel.pkgs.git
+
 {# Windows has no POSIX owner or mode. #}
 {% macro owner(mode) %}
 {%- if not is_windows %}

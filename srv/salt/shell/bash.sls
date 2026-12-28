@@ -3,6 +3,11 @@
 
 {% from "map.jinja" import user, home, is_windows %}
 
+{% if not is_windows %}
+include:
+  - shell.pkgs.bash
+{% endif %}
+
 {# Windows has no POSIX owner or mode. Source files are copied without
    templating, so Salt does not convert their line endings. #}
 {% macro owner(mode) %}

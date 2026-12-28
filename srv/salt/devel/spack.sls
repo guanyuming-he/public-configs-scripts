@@ -9,7 +9,7 @@ spack:
     - name: https://github.com/spack/spack
     - target: {{home}}/Documents/git_repos/spack
     - user: {{user}}
-    - rev: v1.1.1
+    - rev: v1.2.3
     - require:
       - sls: devel.pkg_mgrs.spack
       - sls: devel.git
