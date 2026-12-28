@@ -71,10 +71,16 @@
    Windows always has its one: the desktop app groups install there. 'none' is
    what older grains files use for no desktop. #}
 {% set desktops = ['windows'] if is_windows else lists['desktop.environment'] | reject('equalto', 'none') | list %}
-{% set desktop_flavor = salt['grains.get']('desktop.flavor', 'standard', delimiter='.') or 'standard' %}
-{% if desktop_flavor not in ['minimal', 'standard', 'full'] %}
-{% do raise("Unknown value '" ~ desktop_flavor ~ "' in grain desktop.flavor (known: minimal, standard, full)") %}
+{% set desktop_flavors = {
+  'kde': salt['grains.get']('desktop.flavor.kde', 'standard', delimiter='.') or 'standard',
+  'xfce': salt['grains.get']('desktop.flavor.xfce', 'standard', delimiter='.') or 'standard',
+} %}
+{% for desktop in desktops if desktop != 'windows' %}
+{% set flavor = desktop_flavors[desktop] %}
+{% if flavor not in ['minimal', 'standard', 'full'] %}
+{% do raise("Unknown value '" ~ flavor ~ "' in grain desktop.flavor." ~ desktop ~ " (known: minimal, standard, full)") %}
 {% endif %}
+{% endfor %}
 
 {% set user = grains.get('main_user') %}
 {% if not preview and not user %}
