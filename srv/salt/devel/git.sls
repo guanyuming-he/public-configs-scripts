@@ -6,7 +6,7 @@
 {% from "devel/map.jinja" import git %}
 
 include:
-  - devel.pkgs.git
+  - install
 
 {# Windows has no POSIX owner or mode. #}
 {% macro owner(mode) %}
@@ -36,7 +36,7 @@ git_config_dir:
     - name: {{ (home ~ '/.config/git') | json }}
     - makedirs: True
     - require:
-      - sls: devel.pkgs.git
+      - essential_pkgs
 {%- if not is_windows %}
     - user: {{ user }}
     - group: {{ user }}
@@ -68,7 +68,7 @@ git_config_personal:
     - name: {{ (home ~ '/.gitconfig') | json }}
     - replace: False
     - require:
-      - sls: devel.pkgs.git
+      - essential_pkgs
 {%- if not is_windows %}
     - user: {{ user }}
     - group: {{ user }}
@@ -87,7 +87,7 @@ git_repos_dir:
   file.directory:
     - name: {{ (home ~ '/Documents/git_repos') | json }}
     - require:
-      - sls: devel.pkgs.git
+      - essential_pkgs
     - user: {{ user }}
     - group: {{ user }}
     - mode: '0755'

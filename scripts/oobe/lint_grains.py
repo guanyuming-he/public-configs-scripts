@@ -6,11 +6,8 @@ or modify JSON. Run from any working directory:
 
     python scripts/oobe/lint_grains.py
 
-The grain tree follows the state tree (see common.discover_groups): a directory
-of .sls files without an init.sls is a group, and the grain with the same
-dotted path selects its files. Groups are discovered, so what is checked here
-is that each has a question, and that the other grains the Salt files read are
-asked for too.
+What to install is asked from the node tree (see tree.py), which is checked for
+mistakes here; the other grains the Salt files read need a question each.
 """
 
 from __future__ import annotations
@@ -22,7 +19,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from common import discover_groups, loads_json
+import tree
+from common import loads_json
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
@@ -55,7 +53,6 @@ GRAIN_PATTERNS = (
 )
 GRAIN_ATTRIBUTE = re.compile(r"\bgrains\s*\.\s*([a-z][a-z0-9_]*)\b")
 JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.S)
-CATEGORY_NAME = re.compile(r"[a-z][a-z0-9_+.-]*")
 
 
 @dataclass(frozen=True)
@@ -76,45 +73,9 @@ def _without_comments(source: str) -> str:
 	)
 
 
-def _dict_keys(source: str, variable: str) -> list[str]:
-	"""Top-level quoted keys of a simple `{% set x = {...} %}`."""
-	start = re.search(rf"\{{%\s*set\s+{re.escape(variable)}\s*=\s*\{{", source)
-	if not start:
-		return []
-	keys: list[str] = []
-	depth = 1
-	i = start.end()
-	while i < len(source) and depth:
-		char = source[i]
-		if char in "'\"":
-			end = source.find(char, i + 1)
-			if end < 0:
-				break
-			if depth == 1 and re.match(r"\s*:", source[end + 1 :]):
-				value = source[i + 1 : end]
-				if CATEGORY_NAME.fullmatch(value):
-					keys.append(value)
-			i = end
-		elif char in "{[":
-			depth += 1
-		elif char in "}]":
-			depth -= 1
-		i += 1
-	return keys
-
-
-def _list_items(source: str, variable: str) -> list[str]:
-	"""Quoted items of a simple `{% set x = [...] %}`."""
-	match = re.search(
-		rf"\{{%\s*set\s+{re.escape(variable)}\s*=\s*\[([^\]]*)\]", source
-	)
-	return re.findall(r"['\"]([^'\"]+)['\"]", match.group(1)) if match else []
-
-
 def scan_salt(salt_root: Path):
-	"""Return ({grain path: locations}, category names, toolchain names)."""
+	"""Return {grain path: locations} for the grains the Salt files read."""
 	references: dict[str, set[str]] = defaultdict(set)
-	root_map = ""
 	for path in sorted(salt_root.rglob("*")):
 		relative = path.relative_to(salt_root)
 		if not path.is_file() or "files" in relative.parts:
@@ -126,8 +87,6 @@ def scan_salt(salt_root: Path):
 		except (OSError, UnicodeError) as exc:
 			raise RuntimeError(f"cannot read {path}: {exc}") from exc
 		source = _without_comments(raw)
-		if relative.as_posix() == "map.jinja":
-			root_map = source
 
 		def location(offset: int, source=source, name=relative.as_posix()):
 			return f"{name}:{source.count(chr(10), 0, offset) + 1}"
@@ -139,13 +98,10 @@ def scan_salt(salt_root: Path):
 		for match in GRAIN_ATTRIBUTE.finditer(source):
 			if match.group(1) not in {"get", "items", "keys", "values"}:
 				references[match.group(1)].add(location(match.start()))
-	for grain in _list_items(root_map, "list_grains"):
-		references[grain].add("map.jinja (list_grains)")
-	return (
-		dict(references),
-		_dict_keys(root_map, "categories"),
-		_dict_keys(root_map, "toolchain_defs"),
-	)
+	# map.jinja reads these through a loop.
+	for grain in ("packages.extra", "packages.exclude"):
+		references[grain].add("map.jinja")
+	return dict(references)
 
 
 def _related(a: str, b: str) -> bool:
@@ -235,8 +191,7 @@ def _condition_grains(value) -> set[str]:
 
 
 def lint(salt_root: Path, grains_dir: Path) -> list[Finding]:
-	references, categories, toolchains = scan_salt(salt_root)
-	groups = discover_groups(salt_root)
+	references = scan_salt(salt_root)
 	definitions, locations, findings = load_oobe_definitions(grains_dir)
 
 	# Valid Salt inputs that are not questions of the wizard.
@@ -246,16 +201,15 @@ def lint(salt_root: Path, grains_dir: Path) -> list[Finding]:
 		if grain.split(".")[0] not in BUILTIN_GRAINS | INTERNAL_GRAINS
 		and grain not in EXTERNAL_GRAINS
 	}
-	read |= set(groups)  # map.jinja reads every group it discovers
 
-	for grain in sorted(read - set(groups)):
+	for grain in sorted(read):
 		if not any(_related(grain, name) for name in definitions):
 			findings.append(
 				Finding(
 					"WARNING",
 					"GRAIN001",
 					f"Salt reads grain {grain!r}, but OOBE has no definition",
-					tuple(sorted(references.get(grain, {"(a state group)"}))),
+					tuple(sorted(references[grain])),
 				)
 			)
 	for name in sorted(definitions):
@@ -283,156 +237,13 @@ def lint(salt_root: Path, grains_dir: Path) -> list[Finding]:
 					)
 				)
 
-	for grain, values in sorted(groups.items()):
-		definition = definitions.get(grain)
-		if definition is None:
-			findings.append(
-				Finding(
-					"WARNING",
-					"GROUP001",
-					f"state group {grain!r} has no OOBE grain definition",
-					tuple(values),
-				)
-			)
-			continue
-		if definition.get("type") not in ("choice", "multi_choice"):
-			findings.append(
-				Finding(
-					"ERROR",
-					"GROUP002",
-					f"{grain!r} names a state group, so its type must be choice or multi_choice",
-					(locations[grain].name,),
-				)
-			)
-		if "choices" in definition:
-			findings.append(
-				Finding(
-					"ERROR",
-					"GROUP003",
-					f"{grain!r} names a state group: its choices come from the state files, remove 'choices'",
-					(locations[grain].name,),
-				)
-			)
-		default = definition.get("default")
-		unknown = [
-			value
-			for value in (
-				[default] if isinstance(default, str) else default or []
-			)
-			if value not in values
-		]
-		if unknown:
-			findings.append(
-				Finding(
-					"ERROR",
-					"GROUP004",
-					f"the default of {grain!r} is not a state file",
-					tuple(unknown),
-				)
-			)
-	for name, definition in sorted(definitions.items()):
-		if name not in groups and definition.get("type") in (
-			"choice",
-			"multi_choice",
-		):
-			if "choices" not in definition:
-				findings.append(
-					Finding(
-						"ERROR",
-						"GROUP005",
-						f"{name!r} needs 'choices': no state group has that name",
-						(locations[name].name,),
-					)
-				)
-
-	findings.extend(_check_desktop(salt_root, groups, categories, definitions))
-	findings.extend(_check_toolchain(toolchains, definitions))
+	findings.extend(
+		Finding("ERROR", "TREE001", message)
+		for message in tree.Tree(salt_root).problems()
+	)
 	return sorted(
 		findings, key=lambda item: (item.severity, item.code, item.message)
 	)
-
-
-def _values(definition) -> set[str]:
-	return {
-		item.get("value") if isinstance(item, dict) else item
-		for item in definition.get("choices", [])
-	}
-
-
-def _check_desktop(salt_root, groups, categories, definitions):
-	"""Each desktop environment needs its flavors and its config state."""
-	findings = []
-	flavors = {"minimal", "standard", "full"}
-	for env in groups.get("desktop.environment", []):
-		missing = sorted(
-			f"{env}_{flavor}"
-			for flavor in flavors
-			if f"{env}_{flavor}" not in categories
-		)
-		if missing:
-			findings.append(
-				Finding(
-					"WARNING",
-					"DESKTOP001",
-					f"desktop environment {env!r} lacks package categories in map.jinja",
-					tuple(missing),
-				)
-			)
-		if not (salt_root / "desktop" / f"{env}.sls").is_file():
-			findings.append(
-				Finding(
-					"WARNING",
-					"DESKTOP002",
-					f"desktop environment {env!r} has no configuration state desktop/{env}.sls",
-				)
-			)
-	for env in groups.get("desktop.environment", []):
-		flavor = definitions.get(f"desktop.flavor.{env}")
-		if flavor is None:
-			findings.append(
-				Finding(
-					"ERROR",
-					"DESKTOP003",
-					f"desktop environment {env!r} has no flavor question",
-				)
-			)
-		elif _values(flavor) != flavors:
-			findings.append(
-				Finding(
-					"WARNING",
-					"DESKTOP004",
-					f"desktop.flavor.{env} choices differ from the flavors map.jinja accepts",
-					tuple(sorted(_values(flavor) ^ flavors)),
-				)
-			)
-	return findings
-
-
-def _check_toolchain(toolchains, definitions):
-	definition = definitions.get("devel.toolchain")
-	if definition is None or not toolchains:
-		return []
-	actual, expected = _values(definition), set(toolchains)
-	findings = []
-	if expected - actual:
-		findings.append(
-			Finding(
-				"WARNING",
-				"CHOICE001",
-				"'devel.toolchain' is missing toolchains from map.jinja",
-				tuple(sorted(expected - actual)),
-			)
-		)
-	if actual - expected:
-		findings.append(
-			Finding(
-				"WARNING",
-				"CHOICE002",
-				"'devel.toolchain' offers toolchains map.jinja does not define",
-				tuple(sorted(actual - expected)),
-			)
-		)
-	return findings
 
 
 def check(

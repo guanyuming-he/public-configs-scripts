@@ -1,0 +1,5 @@
+pkgs: [emacs, neovim, vim, nano, geany, kate]
+default: [vim]
+prompt: "Which editors do you want?"
+# Not installed if the command exists already, e.g. a self-built one.
+skip_if_command: {"neovim": "nvim"}

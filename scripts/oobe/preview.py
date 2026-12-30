@@ -1,8 +1,7 @@
 """Package previews: which packages would Salt install for a choice?
 
 Salt itself answers. ``salt-call --local state.show_low_sls packages`` renders
-the package states the current answers select (srv/salt/packages/init.sls
-includes them). It queries no installed package database and applies no
+the package states the current answers select (srv/salt/install.sls). It queries no installed package database and applies no
 states, so it needs no root privileges.
 
 An option's packages are what it adds:
@@ -69,7 +68,7 @@ def render(salt_root, grains):
 			"--out=json",
 			"--no-color",
 			"state.show_low_sls",
-			"packages",
+			"install",
 		]
 		try:
 			run = subprocess.run(

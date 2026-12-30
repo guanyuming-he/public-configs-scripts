@@ -1,0 +1,6 @@
+pkgs:
+- ntfs_3g
+- exfat
+default:
+- ntfs_3g
+- exfat

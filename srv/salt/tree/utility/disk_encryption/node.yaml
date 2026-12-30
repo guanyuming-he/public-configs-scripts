@@ -1,0 +1,4 @@
+pkgs:
+- cryptsetup
+default:
+- cryptsetup

@@ -1,0 +1,2 @@
+pkgs: [podman, podman_compose, docker, docker_compose]
+default: [podman, podman_compose]

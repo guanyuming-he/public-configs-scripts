@@ -1,0 +1,8 @@
+pkgs:
+- whois
+- nmap
+- dnsutils
+default:
+- whois
+- nmap
+- dnsutils

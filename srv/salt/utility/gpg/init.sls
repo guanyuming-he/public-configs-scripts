@@ -1,7 +1,10 @@
+{% from 'map.jinja' import is_windows %}
+
+{% if not is_windows %}
 {% from "map.jinja" import user, home %}
 
 include:
-  - utility.gpg.pkgs
+  - install
 
 gpg_dir:
   file.recurse:
@@ -37,4 +40,6 @@ gpg_import_public_keys:
     - onchanges:
       - file: gpg_key_files
     - require:
-      - sls: utility.gpg.pkgs
+      - essential_pkgs
+
+{% endif %}

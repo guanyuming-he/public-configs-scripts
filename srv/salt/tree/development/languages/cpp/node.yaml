@@ -1,0 +1,2 @@
+pkgs: [g++, bear, clangd]
+default: [g++, bear, clangd]

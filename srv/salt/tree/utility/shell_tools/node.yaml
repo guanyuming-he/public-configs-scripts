@@ -1,0 +1,2 @@
+pkgs: [less, tree, powershell_core, windows_terminal, zsh, fish]
+default: [less, tree, powershell_core, windows_terminal]

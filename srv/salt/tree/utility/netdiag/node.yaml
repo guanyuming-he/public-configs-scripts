@@ -1,0 +1,4 @@
+default:
+- connectivity
+- discovery
+- packet_analysis

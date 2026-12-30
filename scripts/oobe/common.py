@@ -2,7 +2,6 @@
 
 import json
 import re
-from pathlib import Path
 
 MAX_DOCUMENT_BYTES = 64 * 1024
 _GRAIN_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
@@ -34,30 +33,6 @@ def loads_json(data):
 		object_pairs_hook=_no_duplicate_keys,
 		parse_constant=_reject_constant,
 	)
-
-
-def discover_groups(salt_root):
-	"""Return {grain path: [value, ...]} for the state groups under salt_root.
-
-	The grain tree follows the state tree. A directory that holds .sls files
-	but no init.sls is a group of states, and the grain with the same dotted
-	path selects among them: devel/languages/python.sls is selected by the
-	grain devel.languages holding "python". A directory with an init.sls is a
-	module and selects nothing. Only the top two levels count, and files/
-	directories are ignored. srv/salt/map.jinja applies the same rule; keep
-	the two in step.
-	"""
-	salt_root = Path(salt_root)
-	found = {}
-	for path in sorted(salt_root.rglob("*.sls")):
-		parts = path.relative_to(salt_root).parts
-		if len(parts) in (2, 3) and "files" not in parts:
-			found.setdefault(".".join(parts[:-1]), []).append(path.stem)
-	return {
-		grain: sorted(values)
-		for grain, values in found.items()
-		if "init" not in values
-	}
 
 
 def nest_grains(answers):
@@ -111,16 +86,25 @@ def validate_grains_document(document):
 						f"{path}: string values must not be empty"
 					)
 			elif isinstance(value, list):
-				if any(
-					not isinstance(item, str) or not item for item in value
-				):
-					raise ValueError(
-						f"{path}: lists must contain non-empty strings only"
-					)
-				if len(set(value)) != len(value):
-					raise ValueError(f"{path}: list contains duplicates")
+				validate_list(value, path)
 			else:
 				raise ValueError(f"{path}: unsupported grain value type")
+
+	def validate_list(items, path):
+		"""Strings, and {name: value} objects for subcategories."""
+		seen = []
+		for item in items:
+			if isinstance(item, dict) and item:
+				validate_mapping(item, path + ".")
+				seen.extend(item)
+			elif isinstance(item, str) and item:
+				seen.append(item)
+			else:
+				raise ValueError(
+					f"{path}: lists hold non-empty strings and objects only"
+				)
+		if len(set(seen)) != len(seen):
+			raise ValueError(f"{path}: list contains duplicates")
 
 	validate_mapping(grains)
 	return grains

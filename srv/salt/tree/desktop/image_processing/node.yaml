@@ -1,0 +1,4 @@
+pkgs:
+- imagemagick
+default:
+- imagemagick

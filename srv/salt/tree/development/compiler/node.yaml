@@ -1,0 +1,4 @@
+pkgs: [gcc, g++, gfortran, clang, lld, llvm, msvc_build_tools]
+default:
+  Debian: [gcc, g++]
+  Windows: [msvc_build_tools]

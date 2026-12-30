@@ -1,0 +1,2 @@
+pkgs: [gzip, tar, unzip, 7zip, xz_utils, zstd]
+default: [gzip, tar, unzip, 7zip, xz_utils, zstd]

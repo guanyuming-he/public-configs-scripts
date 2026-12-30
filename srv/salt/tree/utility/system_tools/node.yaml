@@ -1,0 +1,2 @@
+pkgs: [coreutils, lsof, nvme_cli, pciutils, smartmontools, usbutils, sysinternals]
+default: [coreutils, lsof, nvme_cli, pciutils, smartmontools, usbutils, sysinternals]

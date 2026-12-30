@@ -1,0 +1,2 @@
+pkgs: [libreoffice, onlyoffice, calligra]
+default: [libreoffice]

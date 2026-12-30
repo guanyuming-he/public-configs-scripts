@@ -1,0 +1,6 @@
+pkgs:
+- tcpdump
+- socat
+default:
+- tcpdump
+- socat

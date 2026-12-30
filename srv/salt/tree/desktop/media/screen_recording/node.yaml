@@ -1,0 +1,4 @@
+pkgs:
+- obs_studio
+default:
+- obs_studio

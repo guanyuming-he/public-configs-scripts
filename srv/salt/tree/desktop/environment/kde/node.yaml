@@ -1,0 +1,3 @@
+pkgs: [kde_minimal, kde_standard, kde_full]
+default: [kde_standard]
+prompt: "Which KDE flavor do you want? (choose one)"

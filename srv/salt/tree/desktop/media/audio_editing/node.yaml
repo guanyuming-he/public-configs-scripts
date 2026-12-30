@@ -1,0 +1,4 @@
+pkgs:
+- audacity
+default:
+- audacity

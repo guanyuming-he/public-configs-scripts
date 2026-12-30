@@ -1,0 +1,2 @@
+pkgs: [default_jdk]
+default: [default_jdk]

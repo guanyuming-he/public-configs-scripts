@@ -1,0 +1,6 @@
+pkgs:
+- powertoys
+- autohotkey
+default:
+- powertoys
+- autohotkey

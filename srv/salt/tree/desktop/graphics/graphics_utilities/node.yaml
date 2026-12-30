@@ -1,0 +1,6 @@
+pkgs:
+- pstoedit
+- python_tinycss2
+default:
+- pstoedit
+- python_tinycss2
