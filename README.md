@@ -12,8 +12,8 @@ normal user, then your system is as secure as that user if you decide to use
 Salt with these files.
 
 ## Prerequisites
-Please install Salt and Python, with jsonschema and PyYAML in python. Windows needs Salt
-3007.1 or newer, and an elevated shell.
+Please install Salt and Python, with jsonschema, PyYAML and pytest in
+Python. Windows needs Salt 3007.1 or newer, and an elevated shell.
 
 ## Deploy salt files
 You could either manually do this or use my ./scripts/deploy-salt-files.bash,
@@ -23,9 +23,10 @@ Again, your system is as secure as the user who can modify these files.
 ## OOBE script
 First, cd scripts/oobe and invoke python(3) ./configure.py ask >./grains.json.
 What can be installed is described by srv/salt/tree/: each folder is a node
-whose node.yaml lists what it always holds (`all`) and what you pick from
-(`choose`); srv/salt/map.jinja documents the rules. Picks are the grains
-`select.<node>`, and the questions about them are made from the tree.
+whose node.yaml lists the available packages and defaults;
+srv/salt/package_map.json maps logical package names to OS packages. Picks
+are the grains `select.<node>`, and the questions about them are made from the
+tree.
 
 The script will ask you a bunch of questions and generate a file that describes
 your system config in Salt grains.
@@ -61,7 +62,7 @@ weaknesses for certain situations. In particular,
    all OSes I consider. What an OS can't do is skipped with a warning.
 
 Before deploying changes, run ./scripts/check.bash (--all for every grain
-choice). It also needs pytest.
+choice).
 
 Remote access software (SSH, VNC, ...) is for servers only, and skipped unless
 you set the grain by hand:
@@ -154,10 +155,11 @@ node.yaml.
 
 ## File structure
 ./srv/salt contains the salt config files (.sls, .jinja), as well as any file
-to be deployed to the real system during salt invocations. ./srv/salt/map.jinja
-contains the pkg map that maps logical pkg names to names for each OS.
-Currently, only Debian and Windows names are put, whereas ./srv/salt/tree
-maintains the config tree structure described above.
+to be deployed to the real system during salt invocations.
+./srv/salt/package_map.json contains the pkg map that maps logical pkg names
+to names for each OS. Currently, only Debian and Windows names are put.
+map.jinja loads this data and implements the installation rules, whereas
+./srv/salt/tree maintains the config tree structure described above.
 
 The srv/salt/tree will arrange files that define all possible configs. Each
 category directory has a node.yaml that describes all possible pkg_names it can
@@ -177,9 +179,42 @@ scanning ./srv/salt/tree. Each category directory is a choice of a category,
 and each package name or .sls leaf is a choice that the user can make. The
 category's files/ subdirectory contains resources, not category choices.
 
-A limitation is that I currently do not enforce additional constraints. For
-example, my tool does not try to detect if pkg_name A conflicts with pkg_name
-B. By contrast, currently it's my responsibility to make sure the pkg names in
-map.jinja doesn't support such choices, but I do not guarantee I test every
-possible combination of things there, so the user also has to be careful when
+The tree is validated before the wizard uses it. node.yaml only accepts the
+keys `pkgs`, `default`, `prompt` and `skip_if_command`. `pkgs` must be a list
+of unique package names. `default` must be a list of immediate children, or a
+map from OS family to such lists. `prompt` must be a non-empty string, and
+`skip_if_command` maps package names in `pkgs` to non-empty commands.
+
+The validator also checks category and package names, unknown keys, empty
+categories, duplicate entries, and whether defaults refer to immediate
+children. OS-specific defaults must use a known OS family. Each package in
+`pkgs` must exist in at least one OS map, and a package cannot have the same
+name as a child category in the same node. A package may also have a
+same-named .sls file; this is how a package can have both a package
+installation and extra configuration. The same package may appear in
+multiple categories.
+
+The package map is plain JSON, so both Python and Salt read the same data.
+The OOBE validator checks its OS maps and package specifications too. A value
+can be a package name, a list of package names/specifications, an object with
+`name`, optional `version` and optional `opts`, or `null` for a package that
+is deliberately unavailable. A missing entry is also unavailable. Salt
+loads the file through cp.get_file_str and load_json; map.jinja still handles
+the installation logic and package overrides.
+
+These checks enforce the structure of the model, not every possible
+combination of packages. For example, my tool does not try to detect if
+pkg_name A conflicts with pkg_name B. It is still my responsibility to make
+sure the available choices make sense together, and I do not guarantee that
+every possible combination is tested. The user also has to be careful when
 defining his own grains.
+
+## Tests
+
+Run ./scripts/check.bash before deploying changes. It runs the configurator
+tests, the category-tree validation tests, the grain consistency check, and
+then renders Salt states for the default and selected configurations. The
+render check does not apply any states; it checks that rendering succeeds and
+that requisites refer to existing states. Use --all to also render each grain
+choice on its own. Salt is needed for the render check, and pytest is needed
+for the Python tests.
