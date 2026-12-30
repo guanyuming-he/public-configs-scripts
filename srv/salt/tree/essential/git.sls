@@ -3,7 +3,7 @@
 # yours: it wins over Salt's file and receives `git config --global` changes.
 
 {% from "map.jinja" import user, home, is_windows %}
-{% from "devel/map.jinja" import git %}
+{% from "tree/essential/map.jinja" import git %}
 
 include:
   - install
