@@ -3,7 +3,7 @@
 # which loads afterwards. pwsh itself comes from the utility/shell_tools category.
 
 {% from "map.jinja" import is_windows %}
-{% from "shell/map.jinja" import pwsh_dir %}
+{% from "tree/utility/shell_tools/map.jinja" import pwsh_dir %}
 
 {% if is_windows %}
 include:

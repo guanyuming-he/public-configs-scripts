@@ -55,9 +55,10 @@ def validate_grains_document(document):
 	"""Validate the narrow data contract accepted by the privileged installer.
 
 	Nested dictionaries are allowed for hierarchical grains such as
-	``devel.languages``. Arbitrary scalar/list leaves remain deliberately
-	restricted; dictionaries are recursively checked rather than accepted as
-	opaque values.
+	``devel.languages``. Most scalar/list leaves remain deliberately
+	restricted; ``packages.override`` and ``devel.git.config`` have dedicated
+	validators because their keys are package names and Git setting names, not
+	Salt grain identifiers.
 	"""
 	if not isinstance(document, dict) or set(document) != {"grains"}:
 		raise ValueError(
@@ -76,6 +77,12 @@ def validate_grains_document(document):
 			if not isinstance(name, str) or not _GRAIN_NAME.fullmatch(name):
 				raise ValueError(f"invalid grain name: {prefix + str(name)!r}")
 			path = f"{prefix}{name}"
+			if path == "packages.override":
+				validate_package_overrides(value, path)
+				continue
+			if path == "devel.git.config":
+				validate_git_config(value, path)
+				continue
 			if isinstance(value, dict):
 				validate_mapping(value, path + ".")
 			elif isinstance(value, bool):
@@ -89,6 +96,54 @@ def validate_grains_document(document):
 				validate_list(value, path)
 			else:
 				raise ValueError(f"{path}: unsupported grain value type")
+
+	def validate_package_overrides(value, path):
+		"""Validate the package-map-shaped escape hatch without treating its
+		OS/package names as Salt grain identifiers."""
+		if not isinstance(value, dict):
+			raise ValueError(f"{path}: must be an object keyed by OS family")
+		logical_name = re.compile(r"[a-z0-9][a-z0-9_+.-]*\Z")
+		for os_name, packages in value.items():
+			if os_name not in ("Debian", "Windows") or not isinstance(packages, dict):
+				raise ValueError(f"{path}.{os_name}: expected an object for Debian or Windows")
+			for name, spec in packages.items():
+				where = f"{path}.{os_name}.{name}"
+				if not isinstance(name, str) or not logical_name.fullmatch(name):
+					raise ValueError(f"{where}: invalid logical package name")
+				validate_package_spec(spec, where)
+
+	def validate_package_spec(spec, path):
+		if spec is None:
+			return
+		if isinstance(spec, str) and spec:
+			return
+		if isinstance(spec, list) and spec:
+			for index, item in enumerate(spec):
+				if isinstance(item, str) and item:
+					continue
+				if isinstance(item, dict):
+					validate_package_spec(item, f"{path}[{index}]")
+					continue
+				raise ValueError(f"{path}[{index}]: invalid package specification")
+			return
+		if isinstance(spec, dict):
+			if (set(spec) - {"name", "version", "opts"} or
+				not isinstance(spec.get("name"), str) or not spec["name"] or
+				("version" in spec and not isinstance(spec["version"], str)) or
+				("opts" in spec and not isinstance(spec["opts"], dict))):
+				raise ValueError(f"{path}: invalid package specification")
+			return
+		raise ValueError(f"{path}: invalid package specification")
+
+	def validate_git_config(value, path):
+		if not isinstance(value, dict):
+			raise ValueError(f"{path}: must be an object of Git sections")
+		for section, settings in value.items():
+			if not isinstance(section, str) or not section or not isinstance(settings, dict):
+				raise ValueError(f"{path}.{section}: expected a section object")
+			for key, item in settings.items():
+				if not isinstance(key, str) or not key or not isinstance(item, (str, bool)):
+					raise ValueError(f"{path}.{section}.{key}: expected a string or boolean")
 
 	def validate_list(items, path):
 		"""Strings, and {name: value} objects for subcategories."""

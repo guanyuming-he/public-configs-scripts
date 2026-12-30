@@ -5,11 +5,6 @@
 {# preview.py sets this flag so rendering avoids user.info, file.find and cmd.run. #}
 {% set preview = grains.get('oobe_preview', false) %}
 
-{# Installed on every machine, whatever the grains say. #}
-{% set essential = ['bash', 'make', 'python', 'git'] if is_windows else
-  ['bash', 'make', 'gcc', 'python_jsonschema', 'python_yaml', 'locales', 'git',
-   'bash_completion', 'curl', 'gnupg'] %}
-
 {# lists[grain] -> the values of a list grain; a string means one item and
    duplicates are dropped. #}
 {% set lists = {} %}
@@ -78,8 +73,9 @@
 {% endfor %}
 {% endfor %}
 
-{# What to install is a tree of categories, the folders under tree/. A grain
-   names each top category, and its value says what is chosen in it:
+{# What to install is a tree of categories, the folders under tree/. The
+   essential category is always selected from its OS-specific node.yaml default;
+   each other top category is selected by a same-named grain:
 
      (absent)  the category is not chosen
      {}        its defaults
@@ -121,14 +117,22 @@
 
 {# Walk the chosen categories. resolved_names[id] -> package names, where id is
    the category path joined with '_'. #}
+{% if 'essential' not in nodes %}
+{% do raise('Missing always-applied category tree/essential/node.yaml') %}
+{% endif %}
+{% set essential_items = nodes['essential'].get('default', []) %}
+{% if essential_items is mapping %}{% set essential_items = essential_items.get(os_fam, []) %}{% endif %}
 {% set queue = [] %}
-{% for path in nodes if '/' not in path %}
+{% for path in nodes if '/' not in path and path != 'essential' %}
 {% set value = salt['grains.get'](path, none, delimiter='.') %}
 {% if value is not none %}{% do queue.append([path, value]) %}{% endif %}
 {% endfor %}
-{% set categories = {'essential': essential} %}
+{% set categories = {'essential': essential_items} %}
 {% set chosen = {} %}
 {% set leaf_states = [] %}
+{% for state in leaves.get('essential', []) %}
+{% do leaf_states.append(('tree/essential/' ~ state) | replace('/', '.')) %}
+{% endfor %}
 {% for path, value in queue %}
 {% set node = nodes[path] %}
 {% set subs = children.get(path, []) %}

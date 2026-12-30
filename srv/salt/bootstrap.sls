@@ -1,4 +1,4 @@
-{% from "map.jinja" import is_windows, leaf_states, grain_warnings %}
+{% from "map.jinja" import leaf_states, grain_warnings %}
 
 {% if grain_warnings %}
 grain_warnings:
@@ -8,12 +8,6 @@ grain_warnings:
 
 include:
   - install
-  - system
-  - devel.git
-  - shell.bash
-{% if not is_windows %}
-  - utility.gpg
-{% endif %}
 {% for state in leaf_states | unique %}
   - {{ state }}
 {% endfor %}

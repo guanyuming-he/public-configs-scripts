@@ -9,7 +9,7 @@ include:
 gpg_dir:
   file.recurse:
     - name: {{home}}/.gnupg
-    - source: salt://utility/gpg/files/.gnupg
+    - source: salt://tree/essential/files/gpg/.gnupg
     - user: {{user}}
     - group: {{user}}
     - file_mode: '0600'
@@ -21,7 +21,7 @@ gpg_dir:
 gpg_key_files:
   file.recurse:
     - name: {{home}}/.salt_working/gpg/public
-    - source: salt://utility/gpg/files/public
+    - source: salt://tree/essential/files/gpg/public
     - user: {{user}}
     - group: {{user}}
     - file_mode: '0600'

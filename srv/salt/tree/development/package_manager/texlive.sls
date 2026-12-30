@@ -8,7 +8,7 @@
 # gpg: the public key for TeXLive. the texlive node: curl and perl.
 include:
   - install
-  - utility.gpg
+  - tree.essential.gnupg
 
 tl_working_dir:
   file.recurse:
@@ -32,6 +32,6 @@ install_tl:
   - require:
     - file: tl_working_dir
     - development_package_manager_pkgs
-    - sls: utility.gpg
+    - sls: tree.essential.gnupg
 
 {% endif %}

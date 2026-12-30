@@ -1,7 +1,8 @@
 """Read and validate the category tree (srv/salt/tree/).
 
 Directories named files/ contain Salt resources, not categories. A category is
-named by its folder path, such as "desktop/browser".
+named by its folder path, such as "desktop/browser". The root `essential`
+category is always applied and is not a selectable top-level category.
 """
 
 import json
@@ -119,7 +120,7 @@ class Tree:
 			)
 		if not self.nodes:
 			raise RuntimeError(f"no categories under {top}")
-		self.tops = [path for path in self.nodes if "/" not in path]
+		self.tops = [path for path in self.nodes if "/" not in path and path != "essential"]
 		self.maps = _package_maps(self.root)
 
 	def members(self, path):

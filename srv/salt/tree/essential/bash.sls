@@ -1,5 +1,4 @@
-# The bash.sls configures bash; its package declaration lives in shell/pkgs/bash.sls.
-# On Windows the same files are used by Git Bash.
+# Bash configuration is always applied; on Windows the same files serve Git Bash.
 
 {% from "map.jinja" import user, home, is_windows %}
 
@@ -26,7 +25,7 @@ bash_rc:
       - essential_pkgs
 {% endif %}
     - name: {{ (home ~ '/.bashrc') | json }}
-    - source: salt://shell/files/.bashrc
+    - source: salt://tree/essential/files/bash/.bashrc
 {{- owner('0600') }}
 
 bash_aliases:
@@ -36,7 +35,7 @@ bash_aliases:
       - essential_pkgs
 {% endif %}
     - name: {{ (home ~ '/.bash_aliases') | json }}
-    - source: salt://shell/files/.bash_aliases
+    - source: salt://tree/essential/files/bash/.bash_aliases
 {{- owner('0600') }}
 
 bash_rc_dir:
@@ -46,7 +45,7 @@ bash_rc_dir:
       - essential_pkgs
 {% endif %}
     - name: {{ (home ~ '/.bashrc.d') | json }}
-    - source: salt://shell/files/.bashrc.d
+    - source: salt://tree/essential/files/bash/.bashrc.d
 {%- if not is_windows %}
     - user: {{ user }}
     - group: {{ user }}
@@ -62,7 +61,7 @@ bash_rc_dir:
 bash_profile:
   file.managed:
     - name: {{ (home ~ '/.bash_profile') | json }}
-    - source: salt://shell/files/.bash_profile
+    - source: salt://tree/essential/files/bash/.bash_profile
     - replace: False
 {% endif %}
 
@@ -71,7 +70,7 @@ bash_profile:
 doc_makefile:
   file.managed:
     - name: /usr/share/doc/Makefile
-    - source: salt://shell/files/doc.mk
+    - source: salt://tree/essential/files/bash/doc.mk
     - user: root
     - group: root
     - mode: '0644'

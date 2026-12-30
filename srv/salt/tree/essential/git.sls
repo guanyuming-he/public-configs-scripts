@@ -1,4 +1,4 @@
-# The git.sls configures git; its package declaration lives in devel/pkgs/git.sls.
+# Git configuration is always applied.
 # Salt owns ~/.config/git/config and ~/.config/git/ignore. ~/.gitconfig is
 # yours: it wins over Salt's file and receives `git config --global` changes.
 
@@ -77,7 +77,7 @@ git_config_personal:
 git_ignore:
   file.managed:
     - name: {{ (home ~ '/.config/git/ignore') | json }}
-    - source: salt://devel/files/git/.gitignore
+    - source: salt://tree/essential/files/git/.gitignore
 {{- owner('0600') }}
     - require:
       - file: git_config_dir

@@ -4,7 +4,7 @@
 {% from "map.jinja" import is_windows %}
 
 include:
-  - devel.git
+  - tree.essential.git
   - install
 
 {% if not is_windows %}
@@ -28,5 +28,5 @@ nvim_lspconfig:
     - user: {{user}}
     - require:
       - file: nvim_dir
-      - sls: devel.git
+      - sls: tree.essential.git
 {% endif %}

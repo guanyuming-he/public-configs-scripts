@@ -503,8 +503,10 @@ def ask_one(term, d, previewer=None, answers=None, previews=None):
 	term.say(d["prompt"])
 	if "description" in d:
 		term.say("  " + d["description"])
-	if previews is None:
-		previews = preview_choices(term, d, previewer, answers or {})
+	# Package previews used to invoke Salt for every answer. Keep the helper
+	# above for possible future use, but do not run it during the wizard.
+	# if previews is None:
+	#	previews = preview_choices(term, d, previewer, answers or {})
 	if d["type"] == "boolean":
 		options = [(True, "Yes (y)"), (False, "No (n)")]
 	else:
@@ -603,13 +605,10 @@ def ask_category(term, tree, path, previewer):
 		labels,
 	)
 	previews = None
-	if previewer and not use_defaults:
-		# Preview only package leaves in this category. A subcategory is shown
-		# by name; its contents are previewed when the wizard enters it.
-		previews = _previews(
-			previewer,
-			{n: _grain(path, n) for n in values if n not in labels},
-		)
+	# _previews() remains available for development, but invoking it here
+	# starts multiple salt-call processes and adds little value for leaf names.
+	# if previewer and not use_defaults:
+	#	previews = _previews(previewer, {n: _grain(path, n) for n in values if n not in labels})
 	if use_defaults:
 		picked = default
 	else:
@@ -634,6 +633,11 @@ def ask_software(term, tree, previewer=None):
 		if any(tree.available(t, n, os_family) for n in tree.members(t))
 	]
 	term.say("\n=== Software ===")
+	essential = [
+		name for name in tree.default("essential", os_family)
+		if tree.available("essential", name, os_family)
+	]
+	term.say("Always installed: " + (", ".join(essential) if essential else "(none)"))
 	chosen = ask_one(
 		term,
 		_multi("categories", "Which categories of software do you want?", tops, []),
@@ -649,7 +653,6 @@ def ask_software(term, tree, previewer=None):
 
 def ask_questions(term, groups):
 	answers = {}
-	previewer = Previewer()
 	for title, grains in groups:
 		heading_shown = False
 		for d in grains:
@@ -658,7 +661,7 @@ def ask_questions(term, groups):
 			if not heading_shown:
 				term.say(f"\n=== {title} ===")
 				heading_shown = True
-			value = ask_one(term, d, previewer, answers)
+			value = ask_one(term, d, answers=answers)
 			if value is not None:
 				answers[d["name"]] = value
 	return answers
@@ -684,7 +687,7 @@ def cmd_ask(_args):
 	term.say(
 		"Configuration wizard. Ctrl-C aborts; nothing is installed by this step."
 	)
-	software = ask_software(term, tree, Previewer())
+	software = ask_software(term, tree)
 	answers = ask_questions(term, groups)
 	problems = validate_answers(groups, answers)
 	if problems:

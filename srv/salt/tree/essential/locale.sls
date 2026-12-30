@@ -2,11 +2,11 @@
 
 {% set locale = salt['grains.get']('system.locale', '', delimiter='.') %}
 
-{% if is_windows %}
+{% if locale and is_windows %}
 system_locale_unsupported:
   test.show_notification:
     - text: 'WARNING: system.locale is not supported on Windows, skipped'
-{% else %}
+{% elif locale %}
 include:
   - install
 

@@ -24,9 +24,11 @@ Again, your system is as secure as the user who can modify these files.
 First, cd scripts/oobe and invoke python(3) ./configure.py ask >./grains.json.
 What can be installed is described by srv/salt/tree/: each folder is a node
 whose node.yaml lists the available packages and defaults;
-srv/salt/package_map.json maps logical package names to OS packages. Picks
-are the grains `select.<node>`, and the questions about them are made from the
-tree.
+srv/salt/package_map.json maps logical package names to OS packages. 
+Picks are grains named after the top-level category (for example `desktop` or
+`development`), with nested objects selecting subcategories. The
+`essential` category is always applied and is displayed by the wizard but is
+not a user choice.
 
 The script will ask you a bunch of questions and generate a file that describes
 your system config in Salt grains. Answers use the following syntax:
@@ -50,8 +52,8 @@ grains.json (Linux only). apply.py also invokes salt for you; try --dry-run
 first.
 
 ## Invoking salt
-If you installed it manually, run salt-call --local state.apply. This should setup your
-system in the background and generally should not fail.
+If you installed it manually, run salt-call --local state.apply. This should
+setup your system in the background and generally should not fail.
 
 
 # Principles
@@ -169,10 +171,10 @@ node.yaml.
 ## File structure
 ./srv/salt contains the salt config files (.sls, .jinja), as well as any file
 to be deployed to the real system during salt invocations.
-./srv/salt/package_map.json contains the pkg map that maps logical pkg names
-to names for each OS. Currently, only Debian and Windows names are put.
-map.jinja loads this data and implements the installation rules, whereas
-./srv/salt/tree maintains the config tree structure described above.
+./srv/salt/package_map.json contains the package map that maps logical package
+names to names for each OS. Currently, only Debian and Windows names are put.
+`map.jinja` loads this data and implements the installation rules, whereas
+`./srv/salt/tree` maintains the config tree structure described above.
 
 The srv/salt/tree will arrange files that define all possible configs. Each
 category directory has a node.yaml that describes all possible pkg_names it can

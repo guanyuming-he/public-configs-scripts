@@ -59,6 +59,8 @@ def scenarios(full):
 	if not full:
 		return
 	for path in categories.nodes:
+		if path == "essential":
+			continue  # Always applied; it has no selectable grain.
 		for name in categories.members(path):
 			value = [{name: {}} if name in categories.subs[path] else name]
 			names = path.split("/")

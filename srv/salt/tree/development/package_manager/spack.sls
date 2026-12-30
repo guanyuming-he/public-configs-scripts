@@ -4,7 +4,7 @@
 
 include:
   - install
-  - devel.git
+  - tree.essential.git
 
 spack:
   git.latest:
@@ -14,7 +14,7 @@ spack:
     - rev: v1.2.3
     - require:
       - development_package_manager_pkgs
-      - sls: devel.git
+      - sls: tree.essential.git
 
 spack_files:
   file.recurse:

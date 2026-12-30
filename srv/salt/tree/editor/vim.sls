@@ -4,7 +4,7 @@
 {% from "map.jinja" import is_windows %}
 
 include:
-  - devel.git
+  - tree.essential.git
   - install
 
 {% if not is_windows %}
@@ -74,5 +74,5 @@ vim_ale:
     - rev: master
     - user: {{user}}
     - require:
-      - sls: devel.git
+      - sls: tree.essential.git
 {% endif %}

@@ -1,0 +1,16 @@
+# Installed on every supported machine; this category is not a wizard choice.
+pkgs:
+  - bash
+  - make
+  - python
+  - git
+  - gcc
+  - python_jsonschema
+  - python_yaml
+  - locales
+  - bash_completion
+  - curl
+  - gnupg
+default:
+  Debian: [bash, make, gcc, python_jsonschema, python_yaml, locales, git, bash_completion, curl, gnupg]
+  Windows: [bash, make, python, git]
