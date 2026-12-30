@@ -1,6 +1,7 @@
 default:
 - archive
 - backup
+- document
 - filesystem
 - math
 - monitor

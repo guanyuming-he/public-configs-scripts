@@ -179,6 +179,7 @@
     "docker_compose": "docker-compose",
     "screen": "screen",
     "ranger": "ranger",
+    "mutool": "mupdf-tools",
     "mc": "mc",
     "nnn": "nnn",
     "glances": "glances",
@@ -296,6 +297,7 @@
       "visualstudio2022buildtools",
       "visualstudio2022-workload-vctools"
     ],
+    "mutool": null,
     "nano": "nano",
     "neovim": "neovim",
     "ninja": "ninja",
