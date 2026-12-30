@@ -1,7 +1,7 @@
 # Debian installs fd and bat as fdfind and batcat.
 
 include:
-  - utility.pkgs.search
+  - install
 
 {% for name, debian in [('fd', 'fdfind'), ('bat', 'batcat')] %}
 {{ name }}_name:
@@ -10,5 +10,5 @@ include:
     - target: /usr/bin/{{ debian }}
     - onlyif: test -x /usr/bin/{{ debian }}
     - require:
-      - sls: utility.pkgs.search
+      - utility_search_pkgs
 {% endfor %}

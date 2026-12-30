@@ -10,7 +10,11 @@ MAP = Path(__file__).resolve().parents[1] / "srv" / "salt" / "map.jinja"
 
 # Only the Debian block is a literal; 'Windows' refers to another file.
 block = re.search(r"'Debian': (\{.*?\})", MAP.read_text(encoding="utf-8"), re.S)
-packages = ast.literal_eval(block[1]).values()
+packages = [
+	name
+	for value in ast.literal_eval(block[1]).values()
+	for name in ([value] if isinstance(value, str) else value)
+]
 
 for p in sorted(set(packages)):
 	out = subprocess.run(

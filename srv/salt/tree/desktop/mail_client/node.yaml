@@ -1,0 +1,2 @@
+pkgs: [thunderbird, evolution]
+default: [thunderbird]

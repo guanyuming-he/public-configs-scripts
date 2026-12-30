@@ -1,0 +1,3 @@
+pkgs: [xfce_minimal, xfce_standard, xfce_full]
+default: [xfce_standard]
+prompt: "Which XFCE flavor do you want? (choose one)"

@@ -1,0 +1,2 @@
+pkgs: [meld, kdiff3, wireshark]
+default: [meld, wireshark]

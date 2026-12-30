@@ -1,0 +1,4 @@
+pkgs: [gdb, lldb, windbg, strace, ltrace, binutils]
+default:
+  Debian: [gdb, strace, ltrace, binutils, linking_check]
+  Windows: [windbg]

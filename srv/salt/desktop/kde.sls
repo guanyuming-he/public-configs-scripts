@@ -5,8 +5,7 @@
 
 include:
   - desktop.configurator
-  - desktop.environment.kde
-  - packages.essential
+  - install
 
 setup_kde:
   cmd.run:
@@ -21,5 +20,5 @@ setup_kde:
         ./desktop-configurator/config/common.json
     - require:
       - sls: desktop.configurator
-      - sls: desktop.environment.kde
-      - sls: packages.essential
+      - desktop_environment_kde_pkgs
+      - essential_pkgs

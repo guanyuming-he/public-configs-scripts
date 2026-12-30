@@ -1,0 +1,2 @@
+pkgs: [calibre, evince, okular, zathura, atril]
+default: [calibre, evince]

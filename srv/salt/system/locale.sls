@@ -8,13 +8,13 @@ system_locale_unsupported:
     - text: 'WARNING: system.locale is not supported on Windows, skipped'
 {% else %}
 include:
-  - packages.essential
+  - install
 
 locale_generated:
   locale.present:
     - name: {{ locale | json }}
     - require:
-      - sls: packages.essential
+      - essential_pkgs
 
 # update-locale, not localectl: Debian 13 no longer supports the latter.
 system_locale:

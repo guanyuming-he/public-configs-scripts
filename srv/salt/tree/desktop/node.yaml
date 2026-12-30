@@ -1,0 +1,2 @@
+pkgs: [imagemagick, qrencode, powertoys, autohotkey]
+default: [browser, mail_client, password_manager, media, environment, configurator, windows_settings, imagemagick, qrencode, powertoys, autohotkey]

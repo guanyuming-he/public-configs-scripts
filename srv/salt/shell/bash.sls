@@ -5,7 +5,7 @@
 
 {% if not is_windows %}
 include:
-  - shell.pkgs.bash
+  - install
 {% endif %}
 
 {# Windows has no POSIX owner or mode. Source files are copied without
@@ -23,7 +23,7 @@ bash_rc:
   file.managed:
 {% if not is_windows %}
     - require:
-      - sls: shell.pkgs.bash
+      - essential_pkgs
 {% endif %}
     - name: {{ (home ~ '/.bashrc') | json }}
     - source: salt://shell/files/.bashrc
@@ -33,7 +33,7 @@ bash_aliases:
   file.managed:
 {% if not is_windows %}
     - require:
-      - sls: shell.pkgs.bash
+      - essential_pkgs
 {% endif %}
     - name: {{ (home ~ '/.bash_aliases') | json }}
     - source: salt://shell/files/.bash_aliases
@@ -43,7 +43,7 @@ bash_rc_dir:
   file.recurse:
 {% if not is_windows %}
     - require:
-      - sls: shell.pkgs.bash
+      - essential_pkgs
 {% endif %}
     - name: {{ (home ~ '/.bashrc.d') | json }}
     - source: salt://shell/files/.bashrc.d
@@ -76,5 +76,5 @@ doc_makefile:
     - group: root
     - mode: '0644'
     - require:
-      - sls: shell.pkgs.bash
+      - essential_pkgs
 {% endif %}

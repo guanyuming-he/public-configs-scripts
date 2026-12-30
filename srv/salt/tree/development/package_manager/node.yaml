@@ -1,0 +1,2 @@
+pkgs: [spack, texlive]
+default: [spack, texlive]

@@ -1,4 +1,4 @@
-{% from "map.jinja" import home, user, is_windows, install_pkgs %}
+{% from "map.jinja" import home, user, is_windows %}
 
 # Each salt://devel/files/python/<envname>-requirements.txt
 # turns into a ~/py-<envname> venv
@@ -9,10 +9,8 @@ devel_python_venvs_unported:
     - text: 'WARNING: Python venvs are not ported to Windows yet, skipped'
 {% else %}
 include:
-  - devel.languages.python
+  - install
 
-{# virtualenv.managed needs the virtualenv program on Salt 3007 and older. #}
-{{ install_pkgs('devel_python_venv_pkgs', 'devel_python_venv') }}
 
 {# Listed through the fileserver, so it works with a master and with
    several file_roots too. #}
@@ -28,7 +26,6 @@ include:
     - python: python3
     - user: {{ user }}
     - require:
-      - sls: devel.languages.python
-      - devel_python_venv_pkgs
+      - development_languages_python_pkgs
 {% endfor %}
 {% endif %}

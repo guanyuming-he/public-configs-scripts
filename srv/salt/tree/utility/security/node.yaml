@@ -1,0 +1,2 @@
+pkgs: [ca_certificates]
+default: [ca_certificates]

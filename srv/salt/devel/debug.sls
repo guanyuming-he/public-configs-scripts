@@ -1,7 +1,7 @@
 # Debugging helpers; linking-check needs readelf (binutils).
 
 include:
-  - devel.categories.debug
+  - install
 
 linking_check:
   file.managed:
@@ -11,4 +11,4 @@ linking_check:
     - group: root
     - mode: '0755'
     - require:
-      - sls: devel.categories.debug
+      - development_debugger_pkgs

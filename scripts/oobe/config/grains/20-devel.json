@@ -1,57 +1,6 @@
 {
-  "title": "Development",
+  "title": "Git",
   "grains": [
-    {
-      "name": "devel.languages",
-      "type": "multi_choice",
-      "prompt": "Which programming languages and toolchains do you need?"
-    },
-    {
-      "name": "devel.pkg_mgrs",
-      "type": "multi_choice",
-      "prompt": "Which package managers and package-management environments do you need?"
-    },
-    {
-      "name": "devel.categories",
-      "type": "multi_choice",
-      "prompt": "Which general development tool categories do you want?"
-    },
-    {
-      "name": "devel.toolchain",
-      "type": "multi_choice",
-      "prompt": "Which compiler toolchains do you want?",
-      "description": "Leave empty for the default: gnu on Linux, msvc on Windows. msvc exists on Windows only.",
-      "choices": [
-        {
-          "label": "gnu",
-          "value": "gnu"
-        },
-        {
-          "label": "llvm",
-          "value": "llvm"
-        },
-        {
-          "label": "msvc",
-          "value": "msvc"
-        }
-      ],
-      "when": {
-        "any": [
-          {
-            "grain": "devel.languages",
-            "is_set": true
-          },
-          {
-            "grain": "devel.pkg_mgrs",
-            "is_set": true
-          },
-          {
-            "grain": "devel.categories",
-            "is_set": true
-          }
-        ]
-      }
-    },
     {
       "name": "devel.git.name",
       "type": "string",

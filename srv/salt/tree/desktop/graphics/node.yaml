@@ -1,0 +1,2 @@
+pkgs: [gimp, krita, inkscape, pstoedit, python_tinycss2]
+default: [gimp, inkscape, pstoedit, python_tinycss2]

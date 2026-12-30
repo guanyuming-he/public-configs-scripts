@@ -1,0 +1,2 @@
+pkgs: [ntfs_3g, exfat, cryptsetup]
+default: [ntfs_3g, exfat, cryptsetup]

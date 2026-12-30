@@ -1,7 +1,7 @@
 {% from 'map.jinja' import user, home %}
 
 include:
-  - devel.pkg_mgrs.spack
+  - install
   - devel.git
 
 spack:
@@ -11,7 +11,7 @@ spack:
     - user: {{user}}
     - rev: v1.2.3
     - require:
-      - sls: devel.pkg_mgrs.spack
+      - development_package_manager_pkgs
       - sls: devel.git
 
 spack_files:

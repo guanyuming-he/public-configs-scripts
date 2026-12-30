@@ -5,7 +5,7 @@
 
 include:
   - devel.git
-  - edit.pkgs.vim
+  - install
 
 {% if not is_windows %}
 
@@ -13,7 +13,7 @@ vim_dir:
   file.recurse:
     - name: {{home}}/.vim
     - require:
-      - sls: edit.pkgs.vim
+      - editor_pkgs
     - source: salt://edit/files/.vim
     # Installed as ~/.vimrc below.
     - exclude_pat: .vimrc
@@ -27,7 +27,7 @@ vim_rc:
   file.managed:
     - name: {{home}}/.vimrc
     - require:
-      - sls: edit.pkgs.vim
+      - editor_pkgs
     - source: salt://edit/files/.vim/.vimrc
     - user: {{user}}
     - group: {{user}}
@@ -37,7 +37,7 @@ vim_autoload_dir:
   file.directory:
     - name: {{home}}/.vim/autoload
     - require:
-      - sls: edit.pkgs.vim
+      - editor_pkgs
     - user: {{user}}
     - group: {{user}}
     - mode: 700
@@ -60,7 +60,7 @@ root_vim_rc:
   file.managed:
     - name: /root/.vimrc
     - require:
-      - sls: edit.pkgs.vim
+      - editor_pkgs
     - source: salt://edit/files/root_vimrc
     - user: root
     - group: root

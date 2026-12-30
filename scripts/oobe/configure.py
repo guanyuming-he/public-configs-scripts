@@ -17,13 +17,13 @@ import sys
 from pathlib import Path
 
 from common import (
-	discover_groups,
 	loads_json,
 	nest_grains,
 	validate_grains_document,
 )
 from lint_grains import check as check_grains
 from preview import PreviewError, Previewer
+from tree import OS_FAMILY, Tree
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_DIR = ROOT / "config"
@@ -48,36 +48,7 @@ def read_json(path):
 		raise DefinitionError(f"{path}: {exc}") from exc
 
 
-def resolve_choices(d, groups, where):
-	"""Fill in the choices of a grain that names a state group.
-
-	Their values are the state files in the group's directory, so a new
-	state file shows up as a new choice without touching the definitions.
-	"""
-	name = d["name"]
-	if name in groups:
-		if d["type"] not in ("choice", "multi_choice"):
-			raise DefinitionError(
-				f"{where}: grain {name!r} names a state group, so it must be "
-				"a choice or multi_choice"
-			)
-		if "choices" in d:
-			raise DefinitionError(
-				f"{where}: grain {name!r} names a state group: its choices "
-				"come from the state files, remove 'choices'"
-			)
-		values = list(groups[name])
-		d["choices"] = [
-			{"label": value, "value": value} for value in values
-		]
-	elif d["type"] in ("choice", "multi_choice") and "choices" not in d:
-		raise DefinitionError(
-			f"{where}: grain {name!r} needs 'choices': no state group has "
-			"that name"
-		)
-
-
-def load_definitions(config_dir, salt_root=SALT_ROOT):
+def load_definitions(config_dir):
 	"""Return [(title, [grain definition, ...]), ...] in asking order."""
 	try:
 		from jsonschema import validators
@@ -97,7 +68,6 @@ def load_definitions(config_dir, salt_root=SALT_ROOT):
 			f"no definition files in {config_dir / 'grains'}"
 		)
 
-	state_groups = discover_groups(salt_root)
 	groups, earlier = [], {}
 	for path in files:
 		document = read_json(path)
@@ -108,7 +78,10 @@ def load_definitions(config_dir, salt_root=SALT_ROOT):
 			)
 			raise DefinitionError(f"{path.name}: at {where}: {error.message}")
 		for definition in document["grains"]:
-			resolve_choices(definition, state_groups, path.name)
+			if definition["type"] in ("choice", "multi_choice") and "choices" not in definition:
+				raise DefinitionError(
+					f"{path.name}: grain {definition['name']!r} needs 'choices'"
+				)
 			check_definition(definition, earlier, path.name)
 			earlier[definition["name"]] = definition
 		groups.append((document["title"], document["grains"]))
@@ -534,12 +507,13 @@ def preview_choices(term, d, previewer, answers):
 		return None
 
 
-def ask_one(term, d, previewer=None, answers=None):
+def ask_one(term, d, previewer=None, answers=None, previews=None):
 	term.say()
 	term.say(d["prompt"])
 	if "description" in d:
 		term.say("  " + d["description"])
-	previews = preview_choices(term, d, previewer, answers or {})
+	if previews is None:
+		previews = preview_choices(term, d, previewer, answers or {})
 	if d["type"] == "boolean":
 		options = [(True, "Yes (y)"), (False, "No (n)")]
 	else:
@@ -550,6 +524,8 @@ def ask_one(term, d, previewer=None, answers=None):
 			)
 			for item in d.get("choices", [])
 		]
+	if previews == {}:
+		previews = None
 	for number, (value, label) in enumerate(options, 1):
 		prefix = f"  {number}) " if d["type"] != "boolean" else "  "
 		term.say(f"{prefix}{label}")
@@ -573,6 +549,105 @@ def ask_one(term, d, previewer=None, answers=None):
 			return value
 		except ValueError as exc:
 			term.say(f"  ! {exc}")
+
+
+def _multi(name, prompt, values, default, labels=None):
+	return {
+		"name": name,
+		"type": "multi_choice",
+		"prompt": prompt,
+		"choices": [
+			{"label": (labels or {}).get(v, v), "value": v} for v in values
+		],
+		"default": [v for v in default if v in values],
+	}
+
+
+def _grain(path, value):
+	"""The grains that choose `value` in the category at `path`."""
+	names = path.split("/")
+	for name in reversed(names[1:]):
+		value = [{name: value}]
+	return {names[0]: value}
+
+
+def _previews(previewer, grains):
+	"""{option: packages it installs beyond what every machine gets}."""
+	base = previewer._packages({})
+	found = {}
+	for option, chosen in grains.items():
+		packages = previewer._packages(chosen)
+		if isinstance(base, PreviewError) or isinstance(packages, PreviewError):
+			found[option] = packages if isinstance(packages, PreviewError) else base
+		else:
+			found[option] = sorted(packages - base)
+	return found
+
+
+def ask_category(term, tree, path, previewer):
+	"""Return {} (defaults), a list (custom) or None (nothing chosen)."""
+	os_family = OS_FAMILY[PLATFORM]
+	node = tree.nodes[path]
+	values = [
+		n for n in tree.members(path) if tree.available(path, n, os_family)
+	]
+	default = [n for n in tree.default(path, os_family) if n in values]
+	title = path.replace("/", " > ").replace("_", " ")
+	if default:
+		use = {
+			"name": path,
+			"type": "boolean",
+			"prompt": f"{title}: use the defaults ({', '.join(default)})?",
+			"default": True,
+		}
+		if ask_one(term, use):
+			return {}
+	labels = {n: f"{n} (category)" for n in tree.subs[path]}
+	question = _multi(
+		path,
+		node.get("prompt") or f"{title}: what do you want?",
+		values,
+		default,
+		labels,
+	)
+	previews = None
+	if previewer:
+		previews = _previews(
+			previewer,
+			{n: _grain(path, [{n: {}} if n in labels else n]) for n in values},
+		)
+	picked = ask_one(term, question, previews=previews) or []
+	result = []
+	for name in picked:
+		if name in tree.subs[path]:
+			inner = ask_category(term, tree, f"{path}/{name}", previewer)
+			if inner is not None:
+				result.append({name: inner})
+		else:
+			result.append(name)
+	return result or None
+
+
+def ask_software(term, tree, previewer=None):
+	"""Ask what to install; return the grains of the chosen categories."""
+	os_family = OS_FAMILY[PLATFORM]
+	tops = [
+		t
+		for t in tree.tops
+		if any(tree.available(t, n, os_family) for n in tree.members(t))
+	]
+	term.say("\n=== Software ===")
+	chosen = ask_one(
+		term,
+		_multi("categories", "Which categories of software do you want?", tops, []),
+		previews={},
+	)
+	grains = {}
+	for top in chosen or []:
+		value = ask_category(term, tree, top, previewer)
+		if value is not None:
+			grains[top] = value
+	return grains
 
 
 def ask_questions(term, groups):
@@ -605,18 +680,20 @@ def cmd_ask(_args):
 		die("run 'ask' as a normal user; only the apply step needs root")
 	try:
 		groups = load_definitions(CONFIG_DIR)
-	except DefinitionError as exc:
+		tree = Tree(SALT_ROOT)
+	except (DefinitionError, RuntimeError, OSError) as exc:
 		die(f"invalid definitions: {exc}")
 	term = Terminal()
 	term.say(
 		"Configuration wizard. Ctrl-C aborts; nothing is installed by this step."
 	)
+	software = ask_software(term, tree, Previewer())
 	answers = ask_questions(term, groups)
 	problems = validate_answers(groups, answers)
 	if problems:
 		die("answers failed final validation:\n  " + "\n  ".join(problems))
 	try:
-		document = {"grains": nest_grains(answers)}
+		document = {"grains": {**nest_grains(answers), **software}}
 		validate_grains_document(document)
 	except ValueError as exc:
 		die(f"generated invalid grains document: {exc}")

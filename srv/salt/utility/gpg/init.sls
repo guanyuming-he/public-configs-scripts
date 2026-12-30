@@ -1,7 +1,7 @@
 {% from "map.jinja" import user, home %}
 
 include:
-  - utility.gpg.pkgs
+  - install
 
 gpg_dir:
   file.recurse:
@@ -37,4 +37,4 @@ gpg_import_public_keys:
     - onchanges:
       - file: gpg_key_files
     - require:
-      - sls: utility.gpg.pkgs
+      - essential_pkgs

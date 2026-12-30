@@ -1,0 +1,2 @@
+pkgs: [htop, btop, glances, iotop, ncdu, gdu, windirstat]
+default: [htop, btop, iotop, ncdu, windirstat]

@@ -5,7 +5,7 @@
 
 include:
   - devel.git
-  - edit.pkgs.nvim
+  - install
 
 {% if not is_windows %}
 
@@ -13,7 +13,7 @@ nvim_dir:
   file.recurse:
     - name: {{home}}/.config/nvim
     - require:
-      - sls: edit.pkgs.nvim
+      - editor_pkgs
     - source: salt://edit/files/nvim
     - user: {{user}}
     - group: {{user}}

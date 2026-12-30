@@ -3,7 +3,7 @@
 {% from 'map.jinja' import user, home %}
 
 include:
-  - utility.pkgs.terminal
+  - install
 
 vifm_rc:
   file.managed:
@@ -14,4 +14,4 @@ vifm_rc:
     - mode: '0600'
     - makedirs: True
     - require:
-      - sls: utility.pkgs.terminal
+      - utility_terminal_pkgs

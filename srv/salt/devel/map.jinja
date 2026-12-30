@@ -1,12 +1,8 @@
 {# Data for the devel states. #}
 
-{% from 'map.jinja' import lists %}
+{% from 'map.jinja' import chosen %}
 
-{# Package managers with a configuration state, devel/<pkg_mgr>.sls. None
-   of them is ported to Windows yet, so they are skipped there. #}
-{% set pkg_mgr_configs = ['texlive', 'spack'] %}
-
-{% set editor_cmds = {'nvim': 'nvim', 'vim': 'vim', 'emacs': 'emacs'} %}
+{% set editor_cmds = {'neovim': 'nvim', 'vim': 'vim', 'emacs': 'emacs'} %}
 
 {# Written to ~/.config/git/config. ~/.gitconfig overrides it. #}
 {% set git = {
@@ -27,8 +23,8 @@
   },
 } %}
 
-{# The first known entry of the edit.pkgs grain becomes git's editor. #}
-{% for e in lists['edit.pkgs'] if e in editor_cmds %}
+{# The first known entry of the editor grain becomes git's editor. #}
+{% for e in chosen.get('editor', []) if e in editor_cmds %}
 {% if loop.first %}{% do git['core'].update({'editor': editor_cmds[e]}) %}{% endif %}
 {% endfor %}
 

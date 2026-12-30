@@ -1,0 +1,2 @@
+pkgs: [make, cmake, ninja, automake, autoconf, bison, flex, gettext, libtool, pkgconf, binutils]
+default: [make, cmake, ninja, automake, autoconf, bison, flex, gettext, libtool, pkgconf, binutils]

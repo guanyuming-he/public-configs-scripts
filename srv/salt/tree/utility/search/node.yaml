@@ -1,0 +1,2 @@
+pkgs: [ripgrep, fd, fzf, bat, jq]
+default: [ripgrep, fd, fzf, bat, jq]

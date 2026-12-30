@@ -5,8 +5,7 @@
 
 include:
   - desktop.configurator
-  - desktop.environment.xfce
-  - packages.essential
+  - install
 
 
 setup_xfce:
@@ -22,5 +21,5 @@ setup_xfce:
         ./desktop-configurator/config/common.json
     - require:
       - sls: desktop.configurator
-      - sls: desktop.environment.xfce
-      - sls: packages.essential
+      - desktop_environment_xfce_pkgs
+      - essential_pkgs

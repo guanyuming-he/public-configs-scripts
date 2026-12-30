@@ -1,0 +1,2 @@
+pkgs: [tmux, screen, vifm, ranger, mc, nnn]
+default: [tmux, vifm]

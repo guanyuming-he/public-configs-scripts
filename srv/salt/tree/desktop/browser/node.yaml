@@ -1,0 +1,2 @@
+pkgs: [firefox, chromium, epiphany, qutebrowser, brave, tor_browser]
+default: [firefox]

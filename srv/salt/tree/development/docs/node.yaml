@@ -1,0 +1,2 @@
+pkgs: [doxygen, graphviz, pandoc]
+default: [doxygen, graphviz, pandoc]

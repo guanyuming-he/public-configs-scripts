@@ -1,4 +1,4 @@
-# Profiling helpers. Packages are in devel/categories/profile.sls.
+# Profiling helpers. Packages are in tree/dev_tools/profile.
 
 # GNU make searches /usr/local/include: `include cuda-prog-rules.mk` works.
 cuda_prog_rules:

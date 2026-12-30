@@ -1,0 +1,2 @@
+pkgs: [nodejs, npm]
+default: [nodejs, npm]

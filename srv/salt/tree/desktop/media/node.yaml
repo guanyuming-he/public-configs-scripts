@@ -1,0 +1,2 @@
+pkgs: [vlc, mpv, smplayer, celluloid, obs_studio, audacity]
+default: [vlc]

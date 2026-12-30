@@ -5,8 +5,7 @@
 
 include:
   - desktop.configurator
-  - desktop.pkgs.basic
-  - packages.essential
+  - install
 
 {% if salt['environ.get']('USERNAME', '') | lower == user | lower %}
 # jsonschema is required; pycaw is for the sound settings.
@@ -15,7 +14,7 @@ configurator_python_deps:
     - name: py -3 -m pip install jsonschema pycaw
     - unless: py -3 -c "import jsonschema, pycaw.pycaw"
     - require:
-      - sls: packages.essential
+      - essential_pkgs
 
 # windows.json next to common.json is merged in automatically.
 setup_windows:
@@ -27,7 +26,7 @@ setup_windows:
     - require:
       - cmd: configurator_python_deps
       - sls: desktop.configurator
-      - sls: desktop.pkgs.basic
+      - desktop_pkgs
 {% else %}
 desktop_windows_skipped:
   test.show_notification:
