@@ -1,2 +1,2 @@
 pkgs: [curl, wget, openssh_client]
-default: [curl, wget, openssh_client]
+default: [curl, wget]
