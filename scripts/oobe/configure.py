@@ -440,10 +440,7 @@ def parse_answer(line, d):
 		value = default_for(d)
 	elif line.lower() == "none":
 		value = None
-	elif (
-		d["type"] in ("multi_choice", "string_list")
-		and line.lower() == "empty"
-	):
+	elif d["type"] in ("multi_choice", "string_list") and line == "[]":
 		value = []
 	else:
 		value = PARSERS[d["type"]](line, d)
@@ -453,37 +450,31 @@ def parse_answer(line, d):
 
 
 def prompt_hint(d):
+	"""Describe the accepted input and the meaning of special answers."""
 	default = default_for(d)
-	parts = []
-	kind = {
-		"boolean": "y/n",
-		"choice": "number",
-		"multi_choice": "numbers, e.g. 1,3",
-	}.get(d["type"])
-	if kind:
-		parts.append(kind)
-	if d["type"] == "multi_choice":
-		parts.append("empty = []")
-	elif d["type"] == "string_list":
-		parts.extend(("comma-separated values", "empty = []"))
+	parts = {
+		"boolean": ["y/n"],
+		"choice": ["one choice number"],
+		"multi_choice": ["choice numbers separated by commas or spaces", "[] = none"],
+		"string": ["text"],
+		"user": ["text"],
+		"string_list": ["comma-separated values", "[] = empty list"],
+	}[d["type"]]
 	if default is not None:
-		shown = (
-			", ".join(default)
-			if isinstance(default, list)
-			else (
-				"yes"
-				if default is True
-				else "no"
-				if default is False
-				else str(default)
-			)
-		)
-		parts.append(f"Enter = {shown}")
-	elif not d.get("required"):
+		if isinstance(default, list):
+			shown = ", ".join(default) if default else "[]"
+		elif isinstance(default, bool):
+			shown = "yes" if default else "no"
+		else:
+			shown = str(default)
+		parts.append(f"Enter = default ({shown})")
+	elif d.get("required"):
+		parts.append("Enter = invalid (required)")
+	else:
 		parts.append("Enter = omit")
 	if not d.get("required"):
 		parts.append("none = omit")
-	return f"  [{'; '.join(parts)}] > " if parts else "  > "
+	return f"  [{'; '.join(parts)}] > "
 
 
 def preview_choices(term, d, previewer, answers):

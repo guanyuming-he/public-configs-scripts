@@ -29,7 +29,20 @@ are the grains `select.<node>`, and the questions about them are made from the
 tree.
 
 The script will ask you a bunch of questions and generate a file that describes
-your system config in Salt grains.
+your system config in Salt grains. Answers use the following syntax:
+
+- Boolean: `y`/`yes` or `n`/`no`.
+- Choice: one displayed choice number.
+- Multiple choice: displayed choice numbers separated by commas or spaces;
+  `[]` selects nothing.
+- String and user: enter the text directly.
+- String list: enter comma-separated values; `[]` supplies an empty list.
+
+For every question, pressing Enter uses its default, if one is defined;
+otherwise it omits an optional value. Entering `none` omits an optional value
+instead of using its default. `none` is not accepted for required questions.
+The literal `[]` is only valid for multiple-choice and string-list questions.
+For string lists, commas separate items and cannot be included inside an item.
 
 Then, you generally should inspect the grains.json, before installing it as
 /etc/salt/minion.d/grains.conf, either manually or via sudo ./apply.py <
