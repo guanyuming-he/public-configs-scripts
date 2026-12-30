@@ -1,0 +1,4 @@
+pkgs:
+- qrencode
+default:
+- qrencode

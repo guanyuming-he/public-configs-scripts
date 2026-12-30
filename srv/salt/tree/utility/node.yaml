@@ -1,1 +1,17 @@
-default: [archive, backup, filesystem, math, monitor, multimedia, netdiag, network, search, security, shell_tools, system_tools, terminal]
+default:
+- archive
+- backup
+- filesystem
+- math
+- monitor
+- multimedia
+- netdiag
+- network
+- search
+- security
+- shell_tools
+- system_tools
+- terminal
+- download
+- encoding
+- disk_encryption

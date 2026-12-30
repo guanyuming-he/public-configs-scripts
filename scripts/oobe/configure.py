@@ -529,8 +529,8 @@ def ask_one(term, d, previewer=None, answers=None, previews=None):
 	for number, (value, label) in enumerate(options, 1):
 		prefix = f"  {number}) " if d["type"] != "boolean" else "  "
 		term.say(f"{prefix}{label}")
-		if previews is not None:
-			packages = previews.get(value)
+		if previews is not None and value in previews:
+			packages = previews[value]
 			if isinstance(packages, PreviewError):
 				term.say(f"       Packages: preview unavailable ({packages})")
 			elif packages:
@@ -585,7 +585,7 @@ def _previews(previewer, grains):
 
 
 def ask_category(term, tree, path, previewer):
-	"""Return {} (defaults), a list (custom) or None (nothing chosen)."""
+	"""Return the selected members, or None when nothing is chosen."""
 	os_family = OS_FAMILY[PLATFORM]
 	node = tree.nodes[path]
 	values = [
@@ -600,8 +600,9 @@ def ask_category(term, tree, path, previewer):
 			"prompt": f"{title}: use the defaults ({', '.join(default)})?",
 			"default": True,
 		}
-		if ask_one(term, use):
-			return {}
+		use_defaults = ask_one(term, use)
+	else:
+		use_defaults = False
 	labels = {n: f"{n} (category)" for n in tree.subs[path]}
 	question = _multi(
 		path,
@@ -611,12 +612,17 @@ def ask_category(term, tree, path, previewer):
 		labels,
 	)
 	previews = None
-	if previewer:
+	if previewer and not use_defaults:
+		# Preview only package leaves in this category. A subcategory is shown
+		# by name; its contents are previewed when the wizard enters it.
 		previews = _previews(
 			previewer,
-			{n: _grain(path, [{n: {}} if n in labels else n]) for n in values},
+			{n: _grain(path, n) for n in values if n not in labels},
 		)
-	picked = ask_one(term, question, previews=previews) or []
+	if use_defaults:
+		picked = default
+	else:
+		picked = ask_one(term, question, previews=previews) or []
 	result = []
 	for name in picked:
 		if name in tree.subs[path]:

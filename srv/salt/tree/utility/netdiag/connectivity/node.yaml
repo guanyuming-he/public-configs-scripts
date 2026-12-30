@@ -1,0 +1,6 @@
+pkgs:
+- mtr
+- iperf3
+default:
+- mtr
+- iperf3

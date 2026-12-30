@@ -1,0 +1,5 @@
+pkgs:
+- gimp
+- krita
+default:
+- gimp

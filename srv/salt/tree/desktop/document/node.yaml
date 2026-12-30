@@ -1,2 +1,3 @@
-pkgs: [calibre, evince, okular, zathura, atril]
-default: [calibre, evince]
+default:
+- ebook_management
+- document_viewer

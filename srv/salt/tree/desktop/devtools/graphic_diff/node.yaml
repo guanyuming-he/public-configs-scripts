@@ -1,0 +1,5 @@
+pkgs:
+- meld
+- kdiff3
+default:
+- meld

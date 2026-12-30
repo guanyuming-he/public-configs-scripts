@@ -1,2 +1,4 @@
-pkgs: [htop, btop, glances, iotop, ncdu, gdu, windirstat]
-default: [htop, btop, iotop, ncdu, windirstat]
+default:
+- system_monitor
+- disk_usage
+- io_monitor

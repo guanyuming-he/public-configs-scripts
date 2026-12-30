@@ -1,0 +1,7 @@
+pkgs:
+- vlc
+- mpv
+- smplayer
+- celluloid
+default:
+- vlc

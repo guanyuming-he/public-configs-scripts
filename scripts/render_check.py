@@ -105,7 +105,7 @@ def check(scenario):
 		Path(tmp, "minion").write_text(json.dumps(config), encoding="utf-8")
 		command = ["salt-call", "--local", "-c", tmp, "--out=json"]
 		command += ["--no-color", "state.show_lowstate"]
-		# desktop/windows.sls compares USERNAME with main_user.
+		# tree/desktop/windows_settings.sls compares USERNAME with main_user.
 		env = {**os.environ, "USERNAME": grains["main_user"]}
 		try:
 			run = subprocess.run(

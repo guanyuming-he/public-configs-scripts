@@ -1,2 +1,4 @@
-pkgs: [mtr, iperf3, whois, aria2, nmap, socat, tcpdump, dnsutils]
-default: [mtr, iperf3, whois, aria2, nmap, socat, tcpdump, dnsutils]
+default:
+- connectivity
+- discovery
+- packet_analysis

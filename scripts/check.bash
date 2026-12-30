@@ -9,7 +9,7 @@ repo="$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/.."
 # __pycache__ under srv/salt would be deployed.
 export PYTHONDONTWRITEBYTECODE=1
 
-(cd "$repo/srv/salt/desktop/files" &&
+(cd "$repo/srv/salt/tree/desktop/files" &&
 	python3 -m pytest -q -p no:cacheprovider configurator/tests)
 python3 "$repo/scripts/oobe/lint_grains.py"
 python3 "$repo/scripts/render_check.py" "$@"

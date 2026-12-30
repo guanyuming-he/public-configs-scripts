@@ -1,2 +1,1 @@
-pkgs: [gimp, krita, inkscape, pstoedit, python_tinycss2]
-default: [gimp, inkscape, pstoedit, python_tinycss2]
+default: [raster_editors, vector_graphics, graphics_utilities]

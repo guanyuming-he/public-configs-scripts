@@ -87,7 +87,7 @@ cross-platform configuration files.
 
 Where the OS gets more complex and needs some dedicated scripts to configure, I
 will write my own scripts following my principles, and Salt only invokes them.
-An example is ./srv/salt/desktop/files/configurator/, which configures the
+An example is ./srv/salt/tree/desktop/files/configurator/, which configures the
 desktop environment of an OS, including shortcuts and display related settings.
 
 ## Functional, content-addressable managers for exact environment control
@@ -159,10 +159,12 @@ contains the pkg map that maps logical pkg names to names for each OS.
 Currently, only Debian and Windows names are put, whereas ./srv/salt/tree
 maintains the config tree structure described above.
 
-The srv/salt/tree will arrange files that define all possible configs. A dir
-will always be a category. Each dir has a node.yaml that describes all possible
-pkg_names it can contain; each dir's subdir is a possible category it can
-contain. A user's grains file must conform to the srv/salt/tree.
+The srv/salt/tree will arrange files that define all possible configs. Each
+category directory has a node.yaml that describes all possible pkg_names it can
+contain; its subdirectories that also have a node.yaml are possible child
+categories. A category may also have a files/ subdirectory containing resources
+deployed by its Salt states; files/ is not a category. A user's grains file
+must conform to the srv/salt/tree.
 
 By contrast, ./scripts contains scripts that are invoked before salt, to setup
 salt or for other unrelated things. Anything that is deployed by salt lives in
@@ -171,8 +173,9 @@ salt or for other unrelated things. Anything that is deployed by salt lives in
 
 ## OOBE script
 My formal model enables the OOBE script to generate questions automatically by
-scanning the ./srv/salt dir. Each dir is a choice of a category, and each leaf
-is a choice of a pkg_name that the user can choose.
+scanning ./srv/salt/tree. Each category directory is a choice of a category,
+and each package name or .sls leaf is a choice that the user can make. The
+category's files/ subdirectory contains resources, not category choices.
 
 A limitation is that I currently do not enforce additional constraints. For
 example, my tool does not try to detect if pkg_name A conflicts with pkg_name

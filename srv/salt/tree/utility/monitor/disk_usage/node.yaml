@@ -1,0 +1,7 @@
+pkgs:
+- ncdu
+- gdu
+- windirstat
+default:
+- ncdu
+- windirstat

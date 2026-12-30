@@ -1,3 +1,6 @@
+{% from 'map.jinja' import is_windows %}
+
+{% if not is_windows %}
 {% from "map.jinja" import user, home %}
 
 include:
@@ -38,3 +41,5 @@ gpg_import_public_keys:
       - file: gpg_key_files
     - require:
       - essential_pkgs
+
+{% endif %}

@@ -1,2 +1,2 @@
-pkgs: [vlc, mpv, smplayer, celluloid, obs_studio, audacity]
-default: [vlc]
+default:
+- video_player

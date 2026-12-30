@@ -1,5 +1,7 @@
 """Read the category tree (srv/salt/tree/) for the wizard and the linter.
 
+Directories named files/ contain Salt resources, not categories.
+
 The rules are described in srv/salt/map.jinja, which applies them when
 installing; keep the two in step. A category is named by its folder path,
 such as "desktop/browser".
@@ -33,9 +35,12 @@ class Tree:
 		top = self.root / "tree"
 		self.nodes, self.leaves, self.subs = {}, {}, {}
 		for folder in sorted(p for p in top.rglob("*") if p.is_dir()):
-			if folder.name == "__pycache__":
+			relative = folder.relative_to(top)
+			# Resource directories live beside the category states, but are not
+			# categories themselves.
+			if "files" in relative.parts or "__pycache__" in relative.parts:
 				continue
-			path = folder.relative_to(top).as_posix()
+			path = relative.as_posix()
 			file = folder / "node.yaml"
 			try:
 				data = yaml.safe_load(file.read_text(encoding="utf-8"))

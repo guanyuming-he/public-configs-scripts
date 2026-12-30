@@ -1,2 +1,3 @@
-pkgs: [meld, kdiff3, wireshark]
-default: [meld, wireshark]
+default:
+- graphic_diff
+- network_analysis
