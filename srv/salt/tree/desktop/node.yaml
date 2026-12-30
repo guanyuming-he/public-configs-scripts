@@ -8,4 +8,4 @@ default:
 - configurator
 - windows_settings
 - windows_tools
-- image_processing
+- image_viewer

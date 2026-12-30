@@ -26,6 +26,7 @@
       "perl"
     ],
     "firefox": "firefox-esr",
+	"nomacs": "nomacs",
     "thunderbird": "thunderbird",
     "keepassxc": "keepassxc",
     "qrencode": "qrencode",
@@ -301,6 +302,7 @@
     "nmap": "nmap",
     "nnn": null,
     "nodejs": "nodejs-lts",
+	"nomacs": "nomacs",
     "npm": "nodejs-lts",
     "nvme_cli": null,
     "obs_studio": "obs-studio",
