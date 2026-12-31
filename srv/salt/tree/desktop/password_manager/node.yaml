@@ -1,2 +1,2 @@
-pkgs: [keepassxc, pass, bitwarden]
+pkgs: [keepassxc, keepass, pass, bitwarden]
 default: [keepassxc]

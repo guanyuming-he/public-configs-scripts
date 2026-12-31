@@ -1,2 +1,2 @@
-pkgs: [thunderbird, evolution]
+pkgs: [thunderbird, evolution, claws-mail, kmail]
 default: [thunderbird]

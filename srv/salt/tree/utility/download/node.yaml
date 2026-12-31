@@ -1,4 +1,5 @@
 pkgs:
 - aria2
+- qbittorrent
 default:
-- aria2
+- qbittorrent
