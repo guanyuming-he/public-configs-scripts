@@ -1,0 +1,17 @@
+# Replies to connections you started.
+# Source: https://git.alpinelinux.org/aports/tree/main/nftables/nftables.nft
+table inet filter {
+    chain replies {
+	# "related" covers packets that start a new flow tied to an existing
+	# connection, e.g. ICMP errors such as "fragmentation needed" (IPv4) or
+	# "packet too big" (IPv6).  Those errors tell the sender the path MTU is
+	# smaller than its packets If they are dropped, small packets still work
+	# but large transfers stall (a PMTU black hole). Related also covers
+	# helper-tracked protocols like FTP data.
+        ct state { established, related } accept
+    }
+}
+# jump is unconditional, which serves as a call here.
+# This appends a "call me at replies" at the end of the input chain in table
+# inet filter.
+add rule inet filter input jump replies

@@ -1,0 +1,36 @@
+#!/usr/sbin/nft -f
+# Install: this file to /etc/nftables.conf, all *.nft files to /etc/nftables/
+# Check:   nft -c -f /etc/nftables.conf
+# Load:    nft -f /etc/nftables.conf
+#
+# Design:
+# Goal:
+#	Minimize attack surface via network
+# Threat model:
+#	Malicious networking endpoint, ISP, and on-path attacker
+# A hierarchy:
+# 1. default drop everything inbound
+# 2. enable most of the time: allow inbound replying to me (established,
+# related)
+# 3. individual things only allowed temporarily (e.g. a one-time ssh
+# connection). disabled by default
+
+flush ruleset    # also removes Docker, libvirt and firewalld rules
+
+# Inbound
+include "/etc/nftables/tier1.nft"
+include "/etc/nftables/tier2-common.nft"
+# Only if dhcp doesn't work
+#include "/etc/nftables/tier2-dhcp.nft"
+include "/etc/nftables/tier2-ipv4.nft"
+include "/etc/nftables/tier2-ipv6.nft"
+
+# Outbound filtering: off unless needed.
+# The egress file must come before vpn, proxy and web.
+# include "/etc/nftables/tier2-egress.nft"
+# include "/etc/nftables/tier2-vpn.nft"
+# include "/etc/nftables/tier2-proxy.nft"
+# include "/etc/nftables/tier2-web.nft"
+
+# Temporary inbound ports (none open by default)
+#include "/etc/nftables/tier3.nft"

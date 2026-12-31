@@ -1,0 +1,9 @@
+# Proxy. Needs tier2-egress.nft.
+# EDIT: server IP, port and user. The user must already exist.
+# 203.0.113.10 is a documentation placeholder.
+table inet filter {
+    chain proxy {
+        ip daddr 203.0.113.10 tcp dport 443 meta skuid "proxyuser" accept
+    }
+}
+add rule inet filter output jump proxy

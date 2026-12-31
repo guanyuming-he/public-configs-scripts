@@ -178,6 +178,7 @@
         "sqlite": "sqlite3",
         "strace": "strace",
         "strawberry": "strawberry",
+        "systemd-resolved": "systemd-resolved",
         "tar": "tar",
         "tcpdump": "tcpdump",
         "texlive": [

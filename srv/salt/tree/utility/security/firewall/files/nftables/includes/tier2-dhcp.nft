@@ -1,0 +1,19 @@
+# DHCP, IPv4 and IPv6.
+# Replies to broadcast/multicast requests do not match "established".
+table inet filter {
+    chain dhcp_in {
+        # Byte checks: @th,offset,length in bits from the start of the UDP header.
+        # DHCPv6: message type must be Advertise (2) or Reply (7).
+        ip6 saddr fe80::/10 udp sport 547 udp dport 546 @th,64,8 { 2, 7 } accept
+        # DHCPv4: must be a server reply (op 2) with the DHCP magic cookie.
+        # Usually not needed: most DHCPv4 clients bypass nftables (raw sockets).
+        # Uncomment only if you fail to get an IPv4 address.
+        # udp sport 67 udp dport 68 @th,64,8 2 @th,1952,32 0x63825363 accept
+    }
+    # used only when tier2-egress.nft is enabled
+    chain dhcp_out {
+        udp sport 68 udp dport 67 accept
+        udp sport 546 udp dport 547 accept
+    }
+}
+add rule inet filter input jump dhcp_in

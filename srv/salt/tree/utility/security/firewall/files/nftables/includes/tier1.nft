@@ -1,0 +1,10 @@
+# Tier 1: drop everything inbound and forwarded. Loopback stays open.
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iifname lo accept
+    }
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+}

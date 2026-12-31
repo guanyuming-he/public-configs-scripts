@@ -1,0 +1,11 @@
+# Outbound base: drop by default, allow only what the network needs.
+# On its own this blocks all internet access. Enable vpn, proxy or web too.
+table inet filter {
+    chain output {
+        type filter hook output priority 0; policy drop;
+        oifname lo accept
+        udp sport 68 udp dport 67 accept       # DHCPv4
+        udp sport 546 udp dport 547 accept     # DHCPv6
+        icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert, mld-listener-report, mld-listener-reduction, mld2-listener-report } accept
+    }
+}

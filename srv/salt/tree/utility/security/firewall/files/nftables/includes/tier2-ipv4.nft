@@ -1,0 +1,8 @@
+# IPv4 error messages. Ping is left out.
+# Adapted from: https://git.alpinelinux.org/aports/tree/main/nftables/nftables.nft
+table inet filter {
+    chain ipv4_in {
+        icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+    }
+}
+add rule inet filter input jump ipv4_in

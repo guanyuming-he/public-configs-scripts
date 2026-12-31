@@ -1,0 +1,12 @@
+# Direct browsing, outside any VPN. Needs tier2-egress.nft.
+# Keep off while relying on a VPN or proxy.
+# These match port numbers only, not the actual protocol.
+table inet filter {
+    chain web {
+        meta l4proto { tcp, udp } th dport 53 accept    # DNS
+        udp dport 123 accept                            # NTP
+        tcp dport { 80, 443 } accept                    # HTTP, HTTPS
+        udp dport 443 accept                            # HTTP/3
+    }
+}
+add rule inet filter output jump web
