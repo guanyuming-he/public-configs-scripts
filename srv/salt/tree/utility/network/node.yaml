@@ -1,2 +1,2 @@
 pkgs: [curl, wget, openssh_client, systemd-resolved]
-default: [curl, wget, systemd-resolved]
+default: [curl, wget]

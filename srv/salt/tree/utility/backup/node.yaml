@@ -1,2 +1,2 @@
 pkgs: [rsync, restic, rclone]
-default: [rsync, restic, rclone]
+default: [rsync]

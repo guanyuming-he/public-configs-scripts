@@ -1,6 +1,4 @@
 pkgs:
 - tcpdump
 - socat
-default:
-- tcpdump
-- socat
+default: [tcpdump]

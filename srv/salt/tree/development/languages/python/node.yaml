@@ -1,2 +1,2 @@
 pkgs: [python_pip, python_venv, virtualenv]
-default: [python_pip, python_venv, virtualenv, python_venvs]
+default: [python_pip, python_venv]

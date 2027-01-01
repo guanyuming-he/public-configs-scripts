@@ -1,2 +1,2 @@
 pkgs: [git_lfs, gh]
-default: [git_lfs, gh]
+default: [git_lfs]

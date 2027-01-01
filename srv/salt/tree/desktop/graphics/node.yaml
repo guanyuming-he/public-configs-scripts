@@ -1,1 +1,1 @@
-default: [raster_editors, vector_graphics, graphics_utilities]
+default: [raster_editors]

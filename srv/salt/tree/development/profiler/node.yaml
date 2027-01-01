@@ -1,2 +1,2 @@
 pkgs: [valgrind, perf]
-default: [valgrind, perf, cuda_rules]
+default: [valgrind, perf]

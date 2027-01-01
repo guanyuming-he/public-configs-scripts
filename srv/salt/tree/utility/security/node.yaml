@@ -1,6 +1,3 @@
 pkgs:
 - ca_certificates
-default:
-- ca_certificates
-- antivirus
-- firewall
+default: [ca_certificates, firewall]

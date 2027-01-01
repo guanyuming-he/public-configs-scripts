@@ -1,11 +1,2 @@
 pkgs: []
-default:
-- browser
-- mail_client
-- password_manager
-- media
-- environment
-- configurator
-- windows_settings
-- windows_tools
-- image_viewer
+default: [browser, mail_client, password_manager, office, document, media, image_viewer, environment, configurator, windows_settings, windows_tools]

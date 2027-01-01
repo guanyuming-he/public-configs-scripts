@@ -157,7 +157,8 @@
 {% if not by_default %}{% do raise("Category " ~ path ~ ": write {" ~ item ~ ": {}} for the subcategory '" ~ item ~ "'") %}{% endif %}
 {% do queue.append([path ~ '/' ~ item, {}]) %}
 {% elif item in node.get('pkgs', []) or item in states %}
-{% if item in node.get('pkgs', []) %}{% do names.append(item) %}{% endif %}
+{# Defaults are shared by all OSes, so what this one lacks is not reported. #}
+{% if item in node.get('pkgs', []) and not (by_default and pkg.get(item) is none) %}{% do names.append(item) %}{% endif %}
 {% if item in states %}
 {% do leaf_states.append(('tree/' ~ path ~ '/' ~ item) | replace('/', '.')) %}
 {% endif %}

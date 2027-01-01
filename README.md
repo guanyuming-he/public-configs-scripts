@@ -28,7 +28,8 @@ srv/salt/package_map.json maps logical package names to OS packages.
 Picks are grains named after the top-level category (for example `desktop` or
 `development`), with nested objects selecting subcategories. The
 `essential` category is always applied and is displayed by the wizard but is
-not a user choice.
+not a user choice. Wherever your answers equal a category's defaults, the
+grains say `{}`, so they follow later changes to those defaults.
 
 The script will ask you a bunch of questions and generate a file that describes
 your system config in Salt grains. Answers use the following syntax:

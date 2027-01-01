@@ -1,2 +1,2 @@
 pkgs: [shellcheck, shfmt, clang_format, clang_tidy, cppcheck, pre_commit]
-default: [shellcheck, shfmt, clang_format, clang_tidy, cppcheck, pre_commit]
+default: [shellcheck, clang_format, pre_commit]

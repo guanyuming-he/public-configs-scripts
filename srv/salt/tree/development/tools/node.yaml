@@ -1,2 +1,2 @@
 pkgs: [ccache, patch, just, hyperfine]
-default: [ccache, patch, just, hyperfine]
+default: [ccache, patch]

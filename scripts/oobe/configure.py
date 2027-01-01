@@ -577,8 +577,38 @@ def _previews(previewer, grains):
 	return found
 
 
+def describe_defaults(tree, path, os_family):
+	"""What the defaults of a category come to, such as "browser (firefox)"."""
+	parts = []
+	for name in tree.default(path, os_family):
+		if not tree.available(path, name, os_family):
+			continue
+		if name in tree.subs[path]:
+			inner = describe_defaults(tree, f"{path}/{name}", os_family)
+			if inner:
+				parts.append(f"{name} ({inner})")
+		else:
+			parts.append(name)
+	return ", ".join(parts)
+
+
+def is_default(chosen, default):
+	"""Whether a list of grains says no more than `{}`, the defaults."""
+	names = []
+	for item in chosen:
+		if isinstance(item, str):
+			names.append(item)
+			continue
+		[(name, value)] = item.items()
+		if value != {}:
+			return False
+		names.append(name)
+	return sorted(names) == sorted(default)
+
+
 def ask_category(term, tree, path, previewer):
-	"""Return the selected members, or None when nothing is chosen."""
+	"""Return a category's grain: {} for its defaults, else the list of what
+	is chosen, or None when nothing is chosen."""
 	os_family = OS_FAMILY[PLATFORM]
 	node = tree.nodes[path]
 	values = [
@@ -590,12 +620,12 @@ def ask_category(term, tree, path, previewer):
 		use = {
 			"name": path,
 			"type": "boolean",
-			"prompt": f"{title}: use the defaults ({', '.join(default)})?",
+			"prompt": f"{title}: use the defaults?",
+			"description": describe_defaults(tree, path, os_family),
 			"default": True,
 		}
-		use_defaults = ask_one(term, use)
-	else:
-		use_defaults = False
+		if ask_one(term, use):
+			return {}
 	labels = {n: f"{n} (category)" for n in tree.subs[path]}
 	question = _multi(
 		path,
@@ -607,12 +637,9 @@ def ask_category(term, tree, path, previewer):
 	previews = None
 	# _previews() remains available for development, but invoking it here
 	# starts multiple salt-call processes and adds little value for leaf names.
-	# if previewer and not use_defaults:
+	# if previewer:
 	#	previews = _previews(previewer, {n: _grain(path, n) for n in values if n not in labels})
-	if use_defaults:
-		picked = default
-	else:
-		picked = ask_one(term, question, previews=previews) or []
+	picked = ask_one(term, question, previews=previews) or []
 	result = []
 	for name in picked:
 		if name in tree.subs[path]:
@@ -621,7 +648,9 @@ def ask_category(term, tree, path, previewer):
 				result.append({name: inner})
 		else:
 			result.append(name)
-	return result or None
+	if not result:
+		return None
+	return {} if is_default(result, default) else result
 
 
 def ask_software(term, tree, previewer=None):

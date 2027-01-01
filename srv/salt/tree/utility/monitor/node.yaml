@@ -1,4 +1,1 @@
-default:
-- system_monitor
-- disk_usage
-- io_monitor
+default: [system_monitor, disk_usage]
