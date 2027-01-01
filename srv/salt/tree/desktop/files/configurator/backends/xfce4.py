@@ -16,7 +16,7 @@ from typing import Any
 
 from ..backend import BACKENDS, Binding, Plan
 from ..keys import KeyCombination, is_plain
-from ._common import plan_pactl, run
+from ._common import plan_pactl, plan_xinput, run
 
 CHANNEL = "xfce4-keyboard-shortcuts"
 
@@ -48,6 +48,10 @@ COMMAND_ACTIONS = {
 }
 SETTINGS = {
 	"display.resolution",
+	"display.scale_percent",
+	"mouse.acceleration_enabled",
+	"touchpad.natural_scrolling",
+	"automount.removable_media",
 	"input.key_repeat_delay_ms",
 	"input.key_repeat_rate_hz",
 	"mouse.double_click_interval_ms",
@@ -207,6 +211,18 @@ class Xfce4Backend:
 				value = "true" if value else "false"
 			plan.slots[_slot(channel, prop)] = str(value)
 
+		plan_xinput(plan, settings)
+		automount = settings.get("automount.removable_media")
+		if automount is not None:
+			put("thunar-volman", "/automount-drives", automount)
+			put("thunar-volman", "/automount-media", automount)
+		scale = settings.get("display.scale_percent")
+		if scale is not None:
+			if scale != 100:
+				plan.skip("display.scale_percent", "only 100% scaling is currently supported")
+			else:
+				put("xsettings", "/Gdk/WindowScalingFactor", 1)
+				put("xsettings", "/Xft/DPI", 98304)  # 96 DPI, in XSettings units
 		for key, value in settings.items():
 			if key == "notifications.do_not_disturb":
 				put("xfce4-notifyd", "/do-not-disturb", value)
@@ -239,10 +255,22 @@ class Xfce4Backend:
 					plan.skip(key, "xrandr display changes are only supported on X11")
 					continue
 				output = value.get("device_name")
+				try:
+					listing = run("xrandr", "--query")
+				except RuntimeError as exc:
+					plan.skip(key, f"cannot inspect display modes: {exc}")
+					continue
 				if not output:
-					plan.skip(key, "XFCE needs device_name (e.g. HDMI-1)")
+					primary = re.search(r"(?m)^(\S+) connected primary", listing)
+					output = primary.group(1) if primary else None
+				if not output:
+					plan.skip(key, "could not identify the requested or primary display")
 					continue
 				spec = f"{value['width']}x{value['height']}"
+				section = re.search(rf"(?ms)^{re.escape(output)}\s+.*?(?=^\S|\Z)", listing)
+				if not section or not re.search(rf"(?m)^\s+{re.escape(spec)}(?:\s|$)", section.group(0)):
+					plan.skip(key, f"{spec} is not supported by {output}")
+					continue
 				argv = ["xrandr", "--output", output, "--mode", spec]
 				if value.get("refresh_rate_hz") is not None:
 					argv += ["--rate", f"{value['refresh_rate_hz']:g}"]

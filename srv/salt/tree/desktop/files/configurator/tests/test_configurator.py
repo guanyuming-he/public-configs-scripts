@@ -509,3 +509,79 @@ def test_list_shows_merged_overlay(capsys):
 	assert main(["list", str(common), "--backend", "kde"]) == 0
 	out = capsys.readouterr().out
 	assert "SUPER+E" in out and "settings:" in out
+
+
+def test_kde_can_disable_shake_cursor(tmp_path, monkeypatch):
+	monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+	plan = kde.KdeBackend().plan([], {"kde.cursor_shake_enlargement": False})
+	assert plan.slots["kwinrc:[Plugins][shakecursor] enabled"] == "false"
+
+
+def test_windows_pointer_acceleration_uses_string_registry_values():
+	plan = Plan()
+	windows.WindowsBackend._plan_settings(
+		plan, {"mouse.acceleration_enabled": False}
+	)
+	prefix = "reg:HKCU\\Control Panel\\Mouse\\"
+	assert plan.slots[prefix + "MouseSpeed"] == "0"
+	assert plan.slots[prefix + "MouseThreshold1"] == "0"
+	assert plan.slots[prefix + "MouseThreshold2"] == "0"
+	assert all(isinstance(value, str) for value in plan.slots.values())
+
+
+def test_new_shared_settings_are_validated_and_planned(monkeypatch):
+	config = from_documents([("c", doc(settings={
+		"mouse.acceleration_enabled": False,
+		"touchpad.natural_scrolling": False,
+		"display.scale_percent": 100,
+		"automount.removable_media": False,
+	}))])
+	monkeypatch.setattr(kde, "plan_xinput", lambda plan, settings: None)
+	monkeypatch.setattr(xfce4, "plan_xinput", lambda plan, settings: None)
+	kp = kde.KdeBackend().plan([], config.settings)
+	xp = xfce4.Xfce4Backend().plan([], config.settings)
+	assert "plasma-udisks2rc:[Automounter] Enabled" in kp.slots
+	assert "xfconf:thunar-volman:/automount-drives" in xp.slots
+	assert "xfconf:xsettings:/Gdk/WindowScalingFactor" in xp.slots
+	assert "mouse.acceleration_enabled" in kde.KdeBackend.capabilities
+	assert "touchpad.natural_scrolling" in xfce4.Xfce4Backend.capabilities
+
+
+def test_windows_mouse_acceleration_registry_plan():
+	plan = windows.WindowsBackend.__new__(windows.WindowsBackend)
+	from configurator.backend import Plan
+	p = Plan()
+	windows.WindowsBackend._plan_settings(p, {"mouse.acceleration_enabled": False})
+	assert p.slots[r"reg:HKCU\Control Panel\Mouse\MouseSpeed"] == "0"
+	assert p.slots[r"reg:HKCU\Control Panel\Mouse\MouseThreshold1"] == "0"
+	assert p.slots[r"reg:HKCU\Control Panel\Mouse\MouseThreshold2"] == "0"
+
+
+def test_xinput_plans_flat_mouse_and_normal_touchpad(monkeypatch):
+	from configurator.backends import _common
+	calls = []
+	monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
+	responses = {
+		("xinput", "list", "--short"): (
+			"⎜ Logitech USB Mouse id=10 [slave pointer (2)]\n"
+			"⎜ Synaptics TouchPad id=11 [slave pointer (2)]"
+		),
+		("xinput", "list-props", "10"): "libinput Accel Profile Enabled (1): 1, 0, 0",
+		("xinput", "list-props", "11"): "libinput Natural Scrolling Enabled (2): 1",
+	}
+	def fake_run(*argv):
+		if argv[0:2] == ("xinput", "set-prop"):
+			calls.append(argv)
+			return ""
+		return responses[argv]
+	monkeypatch.setattr(_common, "run", fake_run)
+	p = Plan()
+	_common.plan_xinput(p, {
+		"mouse.acceleration_enabled": False,
+		"touchpad.natural_scrolling": False,
+	})
+	assert len(p.steps) == 2
+	for _description, operation in p.steps:
+		operation()
+	assert any(call[-3:] == ("0", "1", "0") for call in calls)
+	assert any(call[-2] == "libinput Natural Scrolling Enabled" and call[-1] == "0" for call in calls)

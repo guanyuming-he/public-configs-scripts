@@ -9,7 +9,8 @@
     },
     "appearance.color_scheme": "dark",
     "notifications.enabled": true,
-    "power.display_timeout_minutes": 15
+    "power.display_timeout_minutes": 15,
+    "mouse.acceleration_enabled": false
   },
   "shortcuts": [
     {

@@ -70,3 +70,52 @@ def plan_pactl(plan: Plan, settings: Mapping[str, Any]) -> None:
 				lambda: run("pactl", "set-sink-mute", "@DEFAULT_SINK@", muted),
 			)
 		)
+
+
+def plan_xinput(plan: Plan, settings: Mapping[str, Any]) -> None:
+	"""Best-effort X11 libinput settings for pointer and touchpad devices."""
+	wanted = {
+		"mouse.acceleration_enabled": ("mouse", "libinput Accel Profile Enabled", [0, 1, 0]),
+		"touchpad.natural_scrolling": ("touchpad", "libinput Natural Scrolling Enabled", None),
+	}
+	active = [(k, settings[k]) for k in wanted if k in settings]
+	if not active:
+		return
+	if __import__("os").environ.get("XDG_SESSION_TYPE", "x11").lower() != "x11":
+		for key, _ in active:
+			plan.skip(key, "XInput configuration is only available in X11 sessions")
+		return
+	try:
+		listing = run("xinput", "list", "--short")
+	except RuntimeError as exc:
+		for key, _ in active:
+			plan.skip(key, f"cannot enumerate input devices: {exc}")
+		return
+	devices = []
+	import re
+	for line in listing.splitlines():
+		m = re.search(r"^\s*([^\t]+?)\s+id=(\d+)", line)
+		if m:
+			devices.append((line.strip().lower(), m.group(2)))
+	for key, value in active:
+		kind, prop, pointer_profile = wanted[key]
+		matches = [(name, ident) for name, ident in devices if ("slave pointer" in name or "pointer" in name) and (("touchpad" in name or "trackpad" in name) if kind == "touchpad" else ("touchpad" not in name and "trackpad" not in name))]
+		if not matches:
+			plan.skip(key, f"no {kind} device was detected")
+			continue
+		for name, ident in matches:
+			try:
+				props = run("xinput", "list-props", ident)
+			except RuntimeError as exc:
+				plan.skip(key, f"cannot inspect {name}: {exc}")
+				continue
+			if prop not in props:
+				plan.skip(key, f"{name} does not expose {prop}")
+				continue
+			if key == "mouse.acceleration_enabled":
+				if value:
+					plan.skip(key, "enabling acceleration is not implemented by this backend")
+					continue
+				plan.steps.append((f"disable acceleration for {name}", lambda ident=ident, prop=prop: run("xinput", "set-prop", ident, prop, "0", "1", "0")))
+			else:
+				plan.steps.append((f"set natural scrolling for {name} to {value}", lambda ident=ident, v=value, prop=prop: run("xinput", "set-prop", ident, prop, "1" if v else "0")))

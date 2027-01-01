@@ -55,6 +55,7 @@
     "appearance.color_scheme": "dark",
     "appearance.cursor_size": 24,
     "appearance.cursor_theme": "breeze_cursors",
-    "input.numlock_on_login": true
+    "input.numlock_on_login": true,
+    "kde.cursor_shake_enlargement": false
   }
 }

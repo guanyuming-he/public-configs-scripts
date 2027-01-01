@@ -23,6 +23,7 @@ from ._common import (
 	MARKER,
 	first_tool,
 	plan_pactl,
+	plan_xinput,
 	read_file,
 	run,
 	write_file,
@@ -68,6 +69,10 @@ NATIVE = {
 SETTINGS = {
 	"appearance.color_scheme",
 	"display.resolution",
+	"display.scale_percent",
+	"mouse.acceleration_enabled",
+	"touchpad.natural_scrolling",
+	"automount.removable_media",
 	"input.key_repeat_delay_ms",
 	"input.key_repeat_rate_hz",
 	"input.numlock_on_login",
@@ -75,6 +80,7 @@ SETTINGS = {
 	"appearance.cursor_size",
 	"appearance.cursor_theme",
 	"appearance.font_antialiasing",
+	"kde.cursor_shake_enlargement",
 	"sound.output_volume_percent",
 	"sound.output_muted",
 }
@@ -287,6 +293,11 @@ class KdeBackend:
 		cursor_theme = settings.get("appearance.cursor_theme")
 		if cursor_theme is not None:
 			plan.slots[_slot(INPUT_RC, "Mouse", "cursorTheme")] = cursor_theme
+		shake_cursor = settings.get("kde.cursor_shake_enlargement")
+		if shake_cursor is not None:
+			plan.slots[_slot("kwinrc", "Plugins][shakecursor", "enabled")] = (
+				"true" if shake_cursor else "false"
+			)
 		font_antialiasing = settings.get("appearance.font_antialiasing")
 		if font_antialiasing is not None:
 			plan.slots[_slot("kdeglobals", "General", "XftAntialias")] = (
@@ -304,29 +315,60 @@ class KdeBackend:
 				if rate is not None:
 					plan.slots["xset:repeat-rate"] = str(rate)
 
+		# Plasma Device Automounter (removable media only).
+		automount = settings.get("automount.removable_media")
+		if automount is not None:
+			plan.slots[_slot("plasma-udisks2rc", "Automounter", "Enabled")] = (
+				"true" if automount else "false"
+			)
+			plan.slots[_slot("plasma-udisks2rc", "Automounter", "AutomountOnLogin")] = (
+				"true" if automount else "false"
+			)
+		plan_xinput(plan, settings)
+
+		scale = settings.get("display.scale_percent")
+		if scale is not None:
+			if scale != 100:
+				plan.skip("display.scale_percent", "only 100% scaling is currently supported")
+			else:
+				try:
+					outputs = run("kscreen-doctor", "-o")
+				except RuntimeError as exc:
+					plan.skip("display.scale_percent", f"cannot inspect outputs: {exc}")
+				else:
+					for ident, _name in re.findall(r"(?m)^Output: (\d+) (\S+)", outputs):
+						plan.steps.append((f"set display output {_name} scaling to 100%", lambda ident=ident: run("kscreen-doctor", f"output.{ident}.scale.1")))
+
 		mode = settings.get("display.resolution")
 		if mode is not None:
-			output = mode.get("device_name")
-			if not output:
-				plan.skip(
-					"display.resolution", "KDE needs device_name (e.g. DP-1)"
-				)
-			elif mode.get("refresh_rate_hz") is None:
-				plan.skip(
-					"display.resolution",
-					"KDE needs refresh_rate_hz to select an exact KScreen mode",
-				)
+			try:
+				display_info = run("kscreen-doctor", "-o")
+			except RuntimeError as exc:
+				plan.skip("display.resolution", f"cannot inspect display modes: {exc}")
 			else:
-				rate = int(mode["refresh_rate_hz"] + 0.5)
-				spec = f"{mode['width']}x{mode['height']}@{rate}"
-				plan.steps.append(
-					(
-						f"set {output} to {spec}",
-						lambda: run(
-							"kscreen-doctor", f"output.{output}.mode.{spec}"
-						),
-					)
-				)
+				output = mode.get("device_name")
+				if not output:
+					primary = re.search(r"(?m)^Output: \d+ (\S+).*?priority 1", display_info)
+					output = primary.group(1) if primary else None
+				if not output or output not in display_info:
+					plan.skip("display.resolution", "could not identify the requested or primary display")
+				else:
+					output_match = re.search(rf"(?ms)^Output: \d+ {re.escape(output)}.*?(?=^Output:|\Z)", display_info)
+					output_info = output_match.group(0) if output_match else ""
+					pattern = rf"{mode['width']}x{mode['height']}@([0-9.]+)"
+					matches = re.findall(pattern, output_info)
+					requested_rate = mode.get("refresh_rate_hz")
+					if requested_rate is not None:
+						matches = [r for r in matches if round(float(r)) == round(requested_rate)]
+					if not matches:
+						plan.skip("display.resolution", f"{mode['width']}x{mode['height']} is not listed as supported by {output}")
+					else:
+						rate = int(float(matches[0]) + 0.5)
+						spec = f"{mode['width']}x{mode['height']}@{rate}"
+						plan.steps.append((
+							f"set {output} to {spec}",
+							lambda: run("kscreen-doctor", f"output.{output}.mode.{spec}"),
+						))
 		plan_pactl(plan, settings)
 
 	@staticmethod

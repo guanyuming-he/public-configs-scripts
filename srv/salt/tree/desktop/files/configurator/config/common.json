@@ -195,6 +195,14 @@
     "power.display_timeout_minutes": 30,
     "power.sleep_timeout_minutes": 0,
     "mouse.double_click_interval_ms": 400,
+    "mouse.acceleration_enabled": false,
+    "touchpad.natural_scrolling": false,
+    "display.scale_percent": 100,
+    "display.resolution": {
+      "width": 2560,
+      "height": 1440
+    },
+    "automount.removable_media": false,
     "appearance.font_antialiasing": true
   }
 }

@@ -59,6 +59,7 @@ SETTINGS: dict[str, dict] = {
 	},
 	"appearance.cursor_theme": {"type": "string", "minLength": 1},
 	"appearance.font_antialiasing": {"type": "boolean"},
+	"display.scale_percent": {"type": "integer", "minimum": 50, "maximum": 300},
 	"display.resolution": {
 		"type": "object",
 		"additionalProperties": False,
@@ -88,6 +89,10 @@ SETTINGS: dict[str, dict] = {
 	"mouse.double_click_interval_ms": {
 		"type": "integer", "minimum": 100, "maximum": 1000
 	},
+	"mouse.acceleration_enabled": {"type": "boolean"},
+	"touchpad.natural_scrolling": {"type": "boolean"},
+	"automount.removable_media": {"type": "boolean"},
+	"kde.cursor_shake_enlargement": {"type": "boolean"},
 	"sound.output_volume_percent": _PERCENT,
 	"sound.output_muted": {"type": "boolean"},
 	"notifications.enabled": {"type": "boolean"},

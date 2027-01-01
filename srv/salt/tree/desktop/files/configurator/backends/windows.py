@@ -47,6 +47,7 @@ SETTINGS = {
 	"input.key_repeat_delay_ms",
 	"input.key_repeat_rate_hz",
 	"mouse.double_click_interval_ms",
+	"mouse.acceleration_enabled",
 	"appearance.font_antialiasing",
 	"notifications.enabled",
 	"power.display_timeout_minutes",
@@ -178,6 +179,12 @@ def _set_display_mode(mode: dict) -> None:
 		ctypes.c_uint32,
 		ctypes.c_void_p,
 	]
+	# CDS_TEST validates the requested mode without changing the display.
+	test_result = user32.ChangeDisplaySettingsExW(
+		device_arg, ctypes.byref(devmode), None, 0x2, None
+	)
+	if test_result != 0:
+		raise RuntimeError(f"display does not support requested mode ({test_result})")
 	result = user32.ChangeDisplaySettingsExW(
 		device_arg,
 		ctypes.byref(devmode),
@@ -330,6 +337,16 @@ class WindowsBackend:
 						lambda v=value: _set_font_smoothing(v),
 					)
 				)
+			elif key == "mouse.acceleration_enabled":
+				# Windows pointer acceleration is the Enhance Pointer Precision
+				# setting. Preserve the native thresholds when enabling it.
+				values = {
+					"MouseSpeed": "1" if value else "0",
+					"MouseThreshold1": "6" if value else "0",
+					"MouseThreshold2": "10" if value else "0",
+				}
+				for name, setting in values.items():
+					plan.slots[f"reg:HKCU\\Control Panel\\Mouse\\{name}"] = setting
 			elif key == "mouse.double_click_interval_ms":
 				plan.steps.append(
 					(
@@ -402,7 +419,10 @@ class WindowsBackend:
 				except FileNotFoundError:
 					pass
 			else:
-				winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
+				if isinstance(value, str):
+					winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+				else:
+					winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
 		self._theme_changed |= "Personalize" in slot
 
 	def commit(self) -> list[str]:
