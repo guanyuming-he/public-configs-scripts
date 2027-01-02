@@ -25,6 +25,27 @@
         }
       }
     },
+    "hotkeys": {
+      "type": "object",
+      "description": "Named semantic hotkeys. Each identifier describes one intent; overlays merge by identifier and null removes it.",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_.-]*$"},
+      "additionalProperties": {
+        "oneOf": [
+          {"type": "null"},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "action"],
+            "properties": {
+              "key": {"type": "string", "minLength": 1},
+              "action": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+              "parameters": {"type": "object"},
+              "description": {"type": "string"}
+            }
+          }
+        ]
+      }
+    },
     "shortcuts": {
       "type": "array",
       "description": "Identified by key combination. In an overlay, action null removes the shortcut.",

@@ -585,3 +585,84 @@ def test_xinput_plans_flat_mouse_and_normal_touchpad(monkeypatch):
 		operation()
 	assert any(call[-3:] == ("0", "1", "0") for call in calls)
 	assert any(call[-2] == "libinput Natural Scrolling Enabled" and call[-1] == "0" for call in calls)
+
+
+def test_named_hotkeys_merge_by_semantic_identifier():
+	common = doc(
+		applications={"terminal": {"launch": {"kde": ["konsole"]}}},
+		hotkeys={
+			"terminal": launch("SUPER+T", "application.launch", application="terminal"),
+			"lock_screen": {"key": "SUPER+L", "action": "system.lock"},
+		},
+	)
+	overlay = doc(
+		hotkeys={
+			"terminal": launch("CTRL+ALT+T", "application.launch", application="terminal"),
+			"lock_screen": None,
+		}
+	)
+	config = from_documents([("common", common), ("kde", overlay)])
+	assert [(str(s.key), s.action) for s in config.shortcuts] == [
+		("CTRL+ALT+T", "application.launch")
+	]
+
+
+def test_named_hotkeys_reject_duplicate_physical_keys():
+	with pytest.raises(ConfigurationError, match="duplicate physical hotkey"):
+		from_documents([
+			(
+				"common",
+				doc(hotkeys={
+					"one": {"key": "SUPER+A", "action": "window.close"},
+					"two": {"key": "SUPER+A", "action": "window.minimize"},
+				}),
+			)
+		])
+
+
+def test_new_setting_validation_and_backend_plans(monkeypatch):
+	config = from_documents([
+		(
+			"common",
+			doc(settings={
+				"display.orientation": "portrait",
+				"display.brightness_percent": 65,
+				"touchpad.tap_to_click": True,
+				"file_manager.show_hidden": False,
+				"file_manager.confirm_delete": True,
+				"file_manager.single_click": False,
+				"window_manager.focus_policy": "click",
+				"workspaces.count": 4,
+				"notifications.do_not_disturb": False,
+			}),
+		)
+	])
+	assert config.settings["display.orientation"] == "portrait"
+	monkeypatch.setattr(xfce4, "plan_x11_display_controls", lambda plan, settings: None)
+	plan = xfce4.Xfce4Backend().plan([], config.settings)
+	assert plan.slots["xfconf:thunar:/last-show-hidden"] == "false"
+	assert plan.slots["xfconf:thunar:/misc-confirm-delete"] == "true"
+	assert plan.slots["xfconf:thunar:/misc-single-click"] == "false"
+	assert plan.slots["xfconf:xfwm4:/general/focus_mode"] == "click"
+	assert plan.slots["xfconf:xfwm4:/general/workspace_count"] == "4"
+	assert plan.slots["xfconf:xfce4-notifyd:/do-not-disturb"] == "false"
+
+
+def test_kde_plans_new_persistent_settings(tmp_path, monkeypatch):
+	monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+	monkeypatch.setattr(kde, "plan_xinput", lambda plan, settings: None)
+	monkeypatch.setattr(kde, "plan_x11_display_controls", lambda plan, settings: None)
+	backend = kde.KdeBackend()
+	plan = backend.plan([], {
+		"notifications.do_not_disturb": True,
+		"file_manager.show_hidden": True,
+		"file_manager.confirm_delete": True,
+		"file_manager.single_click": False,
+		"window_manager.focus_policy": "focus_follows_mouse",
+		"workspaces.count": 6,
+	})
+	assert plan.slots["plasmanotifyrc:[DoNotDisturb] When"] == "Always"
+	assert plan.slots["dolphinrc:[General] ShowHiddenFiles"] == "true"
+	assert plan.slots["dolphinrc:[General] ConfirmDelete"] == "true"
+	assert plan.slots["kwinrc:[Windows] FocusPolicy"] == "FocusFollowsMouse"
+	assert plan.slots["kwinrc:[Desktops] Number"] == "6"

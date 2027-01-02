@@ -53,6 +53,7 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 	errors: list[str] = []
 	launchers: dict[str, dict[str, tuple[str, ...]]] = {}
 	shortcuts: dict[str, dict] = {}
+	hotkeys: dict[str, dict | None] = {}
 	settings: dict[str, Any] = {}
 
 	for label, data in documents:
@@ -70,6 +71,8 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 						f"{', '.join(BACKEND_NAMES)})"
 					)
 				commands[backend] = tuple(argv)
+		for name, item in data.get("hotkeys", {}).items():
+			hotkeys[name] = item
 		seen: set[str] = set()
 		for i, item in enumerate(data.get("shortcuts", [])):
 			try:
@@ -82,6 +85,21 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 			seen.add(key)
 			shortcuts[key] = item
 		settings.update(data.get("settings", {}))
+
+	# Resolve the named hotkey map after all overlays have been merged.
+	seen_hotkey_keys: set[str] = set()
+	for name, item in hotkeys.items():
+		if item is None:
+			continue
+		try:
+			key = str(parse_key(item["key"]))
+		except ValueError as exc:
+			errors.append(f"hotkey {name!r}.key: {exc}")
+			continue
+		if key in seen_hotkey_keys:
+			errors.append(f"duplicate physical hotkey {key} in named hotkeys")
+		seen_hotkey_keys.add(key)
+		shortcuts[key] = {**item, "_hotkey_id": name}
 
 	# Entries that an overlay set to null are removed.
 	shortcuts = {k: v for k, v in shortcuts.items() if v["action"] is not None}
@@ -121,6 +139,7 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 				action=item["action"],
 				parameters=item.get("parameters", {}),
 				description=item.get("description"),
+				name=item.get("_hotkey_id"),
 			)
 			for key, item in shortcuts.items()
 		),

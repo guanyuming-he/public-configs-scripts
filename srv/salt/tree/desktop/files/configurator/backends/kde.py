@@ -24,6 +24,7 @@ from ._common import (
 	first_tool,
 	plan_pactl,
 	plan_xinput,
+	plan_x11_display_controls,
 	read_file,
 	run,
 	write_file,
@@ -83,6 +84,15 @@ SETTINGS = {
 	"kde.cursor_shake_enlargement",
 	"sound.output_volume_percent",
 	"sound.output_muted",
+	"display.brightness_percent",
+	"display.orientation",
+	"touchpad.tap_to_click",
+	"notifications.do_not_disturb",
+	"file_manager.show_hidden",
+	"file_manager.confirm_delete",
+	"file_manager.single_click",
+	"window_manager.focus_policy",
+	"workspaces.count",
 }
 
 _MODIFIERS = {"CTRL": "Ctrl", "ALT": "Alt", "SHIFT": "Shift", "SUPER": "Meta"}
@@ -293,6 +303,28 @@ class KdeBackend:
 		cursor_theme = settings.get("appearance.cursor_theme")
 		if cursor_theme is not None:
 			plan.slots[_slot(INPUT_RC, "Mouse", "cursorTheme")] = cursor_theme
+		dnd = settings.get("notifications.do_not_disturb")
+		if dnd is not None:
+			plan.slots[_slot("plasmanotifyrc", "DoNotDisturb", "When" )] = (
+				"Always" if dnd else "Never"
+			)
+		show_hidden = settings.get("file_manager.show_hidden")
+		if show_hidden is not None:
+			plan.slots[_slot("dolphinrc", "General", "ShowHiddenFiles")] = str(show_hidden).lower()
+		confirm_delete = settings.get("file_manager.confirm_delete")
+		if confirm_delete is not None:
+			plan.slots[_slot("dolphinrc", "General", "ConfirmDelete")] = str(confirm_delete).lower()
+		single_click = settings.get("file_manager.single_click")
+		if single_click is not None:
+			plan.slots[_slot("kdeglobals", "KDE", "SingleClick")] = str(single_click).lower()
+		focus = settings.get("window_manager.focus_policy")
+		if focus is not None:
+			plan.slots[_slot("kwinrc", "Windows", "FocusPolicy")] = (
+				"FocusFollowsMouse" if focus == "focus_follows_mouse" else "ClickToFocus"
+			)
+		workspace_count = settings.get("workspaces.count")
+		if workspace_count is not None:
+			plan.slots[_slot("kwinrc", "Desktops", "Number")] = str(workspace_count)
 		shake_cursor = settings.get("kde.cursor_shake_enlargement")
 		if shake_cursor is not None:
 			plan.slots[_slot("kwinrc", "Plugins][shakecursor", "enabled")] = (
@@ -325,6 +357,7 @@ class KdeBackend:
 				"true" if automount else "false"
 			)
 		plan_xinput(plan, settings)
+		plan_x11_display_controls(plan, settings)
 
 		scale = settings.get("display.scale_percent")
 		if scale is not None:

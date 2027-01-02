@@ -16,7 +16,7 @@ from typing import Any
 
 from ..backend import BACKENDS, Binding, Plan
 from ..keys import KeyCombination, is_plain
-from ._common import plan_pactl, plan_xinput, run
+from ._common import plan_pactl, plan_xinput, plan_x11_display_controls, run
 
 CHANNEL = "xfce4-keyboard-shortcuts"
 
@@ -62,6 +62,14 @@ SETTINGS = {
 	"sound.output_muted",
 	"notifications.do_not_disturb",
 	"power.display_timeout_minutes",
+	"display.brightness_percent",
+	"display.orientation",
+	"touchpad.tap_to_click",
+	"file_manager.show_hidden",
+	"file_manager.confirm_delete",
+	"file_manager.single_click",
+	"window_manager.focus_policy",
+	"workspaces.count",
 }
 
 _MODIFIERS = {
@@ -242,6 +250,16 @@ class Xfce4Backend:
 				put("keyboards", "/Default/KeyRepeat/Delay", value)
 			elif key == "input.key_repeat_rate_hz":
 				put("keyboards", "/Default/KeyRepeat/Rate", value)
+			elif key == "file_manager.show_hidden":
+				put("thunar", "/last-show-hidden", value)
+			elif key == "file_manager.confirm_delete":
+				put("thunar", "/misc-confirm-delete", value)
+			elif key == "file_manager.single_click":
+				put("thunar", "/misc-single-click", value)
+			elif key == "window_manager.focus_policy":
+				put("xfwm4", "/general/focus_mode", "sloppy" if value == "focus_follows_mouse" else "click")
+			elif key == "workspaces.count":
+				put("xfwm4", "/general/workspace_count", value)
 			elif key == "mouse.double_click_interval_ms":
 				put("xsettings", "/Net/DoubleClickTime", value)
 			elif key == "appearance.cursor_size":
@@ -277,6 +295,7 @@ class Xfce4Backend:
 				plan.steps.append(
 					(f"set {output} to {spec}", lambda argv=argv: run(*argv))
 				)
+		plan_x11_display_controls(plan, settings)
 		plan_pactl(plan, settings)
 
 	# -- storage ----------------------------------------------------------

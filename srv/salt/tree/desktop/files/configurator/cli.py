@@ -21,7 +21,7 @@ def _paths(common: str, backend: str, overlay: str | None) -> list[Path]:
 def _show(config) -> None:
 	print("shortcuts:")
 	for shortcut in config.shortcuts:
-		parts = [str(shortcut.key), shortcut.action]
+		parts = [shortcut.name or str(shortcut.key), str(shortcut.key), shortcut.action]
 		parts += [f"{k}={v}" for k, v in shortcut.parameters.items()]
 		print("  " + "  ".join(parts))
 	print("settings:")

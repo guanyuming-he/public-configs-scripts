@@ -77,6 +77,7 @@ def plan_xinput(plan: Plan, settings: Mapping[str, Any]) -> None:
 	wanted = {
 		"mouse.acceleration_enabled": ("mouse", "libinput Accel Profile Enabled", [0, 1, 0]),
 		"touchpad.natural_scrolling": ("touchpad", "libinput Natural Scrolling Enabled", None),
+		"touchpad.tap_to_click": ("touchpad", "libinput Tapping Enabled", None),
 	}
 	active = [(k, settings[k]) for k in wanted if k in settings]
 	if not active:
@@ -118,4 +119,50 @@ def plan_xinput(plan: Plan, settings: Mapping[str, Any]) -> None:
 					continue
 				plan.steps.append((f"disable acceleration for {name}", lambda ident=ident, prop=prop: run("xinput", "set-prop", ident, prop, "0", "1", "0")))
 			else:
-				plan.steps.append((f"set natural scrolling for {name} to {value}", lambda ident=ident, v=value, prop=prop: run("xinput", "set-prop", ident, prop, "1" if v else "0")))
+				label = "natural scrolling" if key == "touchpad.natural_scrolling" else "tap-to-click"
+				plan.steps.append((f"set {label} for {name} to {value}", lambda ident=ident, v=value, prop=prop: run("xinput", "set-prop", ident, prop, "1" if v else "0")))
+
+
+def plan_x11_display_controls(plan: Plan, settings: Mapping[str, Any]) -> None:
+	"""Best-effort display controls where the desktop exposes X11 tools."""
+	import os
+	import re
+	import shutil
+
+	if "display.brightness_percent" in settings:
+		value = settings["display.brightness_percent"]
+		if shutil.which("brightnessctl"):
+			plan.steps.append((
+				f"set backlight brightness to {value}%",
+				lambda v=value: run("brightnessctl", "set", f"{v}%"),
+			))
+		else:
+			plan.skip("display.brightness_percent", "brightnessctl is unavailable; external monitor DDC/CI is not assumed")
+
+	if "display.orientation" not in settings:
+		return
+	if os.environ.get("XDG_SESSION_TYPE", "x11").lower() != "x11":
+		plan.skip("display.orientation", "XRandR rotation is only implemented for X11 sessions")
+		return
+	try:
+		listing = run("xrandr", "--query")
+	except RuntimeError as exc:
+		plan.skip("display.orientation", f"cannot inspect displays: {exc}")
+		return
+	match = re.search(r"(?m)^(\S+) connected primary", listing)
+	if not match:
+		match = re.search(r"(?m)^(\S+) connected", listing)
+	if not match:
+		plan.skip("display.orientation", "no connected display was detected")
+		return
+	rotation = {
+		"landscape": "normal",
+		"portrait": "left",
+		"inverted_landscape": "inverted",
+		"inverted_portrait": "right",
+	}[settings["display.orientation"]]
+	output = match.group(1)
+	plan.steps.append((
+		f"set {output} orientation to {settings['display.orientation']}",
+		lambda o=output, r=rotation: run("xrandr", "--output", o, "--rotate", r),
+	))

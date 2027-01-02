@@ -30,17 +30,22 @@ python -m configurator apply configurator/config/common.json --backend kde
 
 Use `--overlay` to supply a backend-specific JSON document. A matching
 `<backend>.json` file beside the common document is loaded automatically.
-Overlays merge by shortcut key, setting key, and application identifier.
-A `null` action or setting removes the corresponding common entry.
+Overlays merge by hotkey identifier, setting key, and application identifier.
+A `null` hotkey or setting removes the corresponding common entry. The
+legacy `shortcuts` array continues to merge by physical key.
 
 ## Configuration
 
 A document uses schema version 2. Its principal fields are:
 
-* `applications`: named applications and their launch argument vectors,
-  indexed by backend;
-* `shortcuts`: key combinations, semantic actions, and optional parameters;
+* `applications`: named application launch commands, indexed by backend;
+* `hotkeys`: named semantic hotkeys, each containing a key combination,
+  action, and optional parameters. Overlays merge by hotkey identifier;
 * `settings`: desired desktop settings from `registry.py`.
+
+The older `shortcuts` array remains accepted for compatibility. New
+configurations should use `hotkeys`, since stable semantic identifiers make
+backend overlays and future keymap changes easier to maintain.
 
 See `config/common.json` and the backend overlays for complete examples.
 The JSON Schema is in `schemas/config.schema.json`.
@@ -82,10 +87,15 @@ It also disables removable-media automounting by default.
 * KDE disables Plasma removable-media automounting. XFCE disables Thunar
   removable-drive and media automounting. Manual mounting remains available.
 
-Taskbar pinning is not implemented. KDE Plasma and XFCE store panel launcher
-state in version- and panel-instance-dependent structures; no stable,
-non-destructive interface is currently used by this project. Windows does not
-provide a supported general-purpose API for pinning arbitrary applications.
-HDR and broad service shutdown (location, Bluetooth, and Wi-Fi) are also not
-implemented. They are intentionally not conflated with removable-media
-automounting.
+Display brightness is applied through `brightnessctl` when available;
+external monitor brightness is not assumed. Display orientation targets the
+primary display through XRandR on X11. File-manager preferences, focus policy,
+workspace count, and Do Not Disturb are implemented where the backend exposes
+a known setting. Touchpad tap-to-click is applied through XInput/libinput in
+X11 sessions. Brightness and orientation are opt-in settings: no hardware
+state is overwritten by default. Unsupported sessions and missing controls
+are skipped with warnings.
+
+Taskbar pinning, HDR, broad service shutdown (location, Bluetooth, and Wi-Fi),
+and Windows display orientation/brightness are not implemented. They are
+intentionally not approximated through unrelated settings.

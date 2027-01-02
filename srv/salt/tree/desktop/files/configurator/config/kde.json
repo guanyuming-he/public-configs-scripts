@@ -10,52 +10,52 @@
       }
     }
   },
-  "shortcuts": [
-    {
-      "key": "SUPER+R",
-      "action": "application.launch",
-      "parameters": {
-        "application": "runner"
-      }
-    },
-    {
-      "key": "SUPER+SHIFT+W",
-      "action": "window.keep_above"
-    },
-    {
-      "key": "SUPER+SHIFT+F",
-      "action": "window.fullscreen"
-    },
-    {
-      "key": "SUPER+SHIFT+UP",
-      "action": "window.raise"
-    },
-    {
-      "key": "SUPER+SHIFT+DOWN",
-      "action": "window.lower"
-    },
-    {
-      "key": "SUPER+SHIFT+Z",
-      "action": "window.shade"
-    },
-    {
-      "key": "SUPER+SHIFT+A",
-      "action": "window.stick"
-    },
-    {
-      "key": "SUPER+SHIFT+H",
-      "action": "window.maximize_horizontal"
-    },
-    {
-      "key": "SUPER+SHIFT+V",
-      "action": "window.maximize_vertical"
-    }
-  ],
   "settings": {
     "appearance.color_scheme": "dark",
     "appearance.cursor_size": 24,
     "appearance.cursor_theme": "breeze_cursors",
     "input.numlock_on_login": true,
     "kde.cursor_shake_enlargement": false
+  },
+  "hotkeys": {
+    "application.runner": {
+      "key": "SUPER+R",
+      "action": "application.launch",
+      "parameters": {
+        "application": "runner"
+      }
+    },
+    "window.keep_above": {
+      "key": "SUPER+SHIFT+W",
+      "action": "window.keep_above"
+    },
+    "window.fullscreen": {
+      "key": "SUPER+SHIFT+F",
+      "action": "window.fullscreen"
+    },
+    "window.raise": {
+      "key": "SUPER+SHIFT+UP",
+      "action": "window.raise"
+    },
+    "window.lower": {
+      "key": "SUPER+SHIFT+DOWN",
+      "action": "window.lower"
+    },
+    "window.shade": {
+      "key": "SUPER+SHIFT+Z",
+      "action": "window.shade"
+    },
+    "window.stick": {
+      "key": "SUPER+SHIFT+A",
+      "action": "window.stick"
+    },
+    "window.maximize_horizontal": {
+      "key": "SUPER+SHIFT+H",
+      "action": "window.maximize_horizontal"
+    },
+    "window.maximize_vertical": {
+      "key": "SUPER+SHIFT+V",
+      "action": "window.maximize_vertical"
+    }
   }
 }

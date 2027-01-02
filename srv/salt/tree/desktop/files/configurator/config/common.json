@@ -73,119 +73,6 @@
       }
     }
   },
-  "shortcuts": [
-    {
-      "key": "SUPER+LEFT",
-      "action": "window.tile_left"
-    },
-    {
-      "key": "SUPER+RIGHT",
-      "action": "window.tile_right"
-    },
-    {
-      "key": "SUPER+UP",
-      "action": "window.tile_top"
-    },
-    {
-      "key": "SUPER+DOWN",
-      "action": "window.tile_bottom"
-    },
-    {
-      "key": "SUPER+F",
-      "action": "window.fullscreen"
-    },
-    {
-      "key": "SUPER+M",
-      "action": "window.minimize"
-    },
-    {
-      "key": "SUPER+PAGE_UP",
-      "action": "window.maximize"
-    },
-    {
-      "key": "SUPER+PAGE_DOWN",
-      "action": "window.minimize"
-    },
-    {
-      "key": "SUPER+SHIFT+LEFT",
-      "action": "window.move_previous_screen"
-    },
-    {
-      "key": "SUPER+SHIFT+RIGHT",
-      "action": "window.move_next_screen"
-    },
-    {
-      "key": "SUPER+CTRL+LEFT",
-      "action": "workspace.previous"
-    },
-    {
-      "key": "SUPER+CTRL+RIGHT",
-      "action": "workspace.next"
-    },
-    {
-      "key": "SUPER+CTRL+SHIFT+LEFT",
-      "action": "window.move_previous_workspace"
-    },
-    {
-      "key": "SUPER+CTRL+SHIFT+RIGHT",
-      "action": "window.move_next_workspace"
-    },
-    {
-      "key": "SUPER+TAB",
-      "action": "overview.toggle"
-    },
-    {
-      "key": "SUPER+D",
-      "action": "desktop.show"
-    },
-    {
-      "key": "SUPER+E",
-      "action": "application.launch",
-      "parameters": {
-        "application": "files"
-      }
-    },
-    {
-      "key": "SUPER+I",
-      "action": "application.launch",
-      "parameters": {
-        "application": "settings"
-      }
-    },
-    {
-      "key": "SUPER+L",
-      "action": "system.lock"
-    },
-    {
-      "key": "SUPER+SHIFT+S",
-      "action": "screenshot.region"
-    },
-    {
-      "key": "CTRL+ALT+T",
-      "action": "application.launch",
-      "parameters": {
-        "application": "terminal"
-      }
-    },
-    {
-      "key": "SUPER+B",
-      "action": "application.launch",
-      "parameters": {
-        "application": "browser"
-      }
-    },
-    {
-      "key": "SUPER+W",
-      "action": "window.close"
-    },
-    {
-      "key": "SUPER+SHIFT+ESC",
-      "action": "application.launch",
-      "parameters": {
-        "application": "task-manager"
-      }
-    }
-  ],
   "settings": {
     "appearance.color_scheme": "light",
     "sound.output_volume_percent": 100,
@@ -203,6 +90,126 @@
       "height": 1440
     },
     "automount.removable_media": false,
-    "appearance.font_antialiasing": true
+    "appearance.font_antialiasing": true,
+    "touchpad.tap_to_click": true,
+    "notifications.do_not_disturb": false,
+    "file_manager.show_hidden": false,
+    "file_manager.confirm_delete": true,
+    "file_manager.single_click": false,
+    "window_manager.focus_policy": "click",
+    "workspaces.count": 4
+  },
+  "hotkeys": {
+    "window.tile_left": {
+      "key": "SUPER+LEFT",
+      "action": "window.tile_left"
+    },
+    "window.tile_right": {
+      "key": "SUPER+RIGHT",
+      "action": "window.tile_right"
+    },
+    "window.tile_top": {
+      "key": "SUPER+UP",
+      "action": "window.tile_top"
+    },
+    "window.tile_bottom": {
+      "key": "SUPER+DOWN",
+      "action": "window.tile_bottom"
+    },
+    "window.fullscreen": {
+      "key": "SUPER+F",
+      "action": "window.fullscreen"
+    },
+    "window.minimize": {
+      "key": "SUPER+M",
+      "action": "window.minimize"
+    },
+    "window.maximize": {
+      "key": "SUPER+PAGE_UP",
+      "action": "window.maximize"
+    },
+    "window.minimize.super_page_down": {
+      "key": "SUPER+PAGE_DOWN",
+      "action": "window.minimize"
+    },
+    "window.move_previous_screen": {
+      "key": "SUPER+SHIFT+LEFT",
+      "action": "window.move_previous_screen"
+    },
+    "window.move_next_screen": {
+      "key": "SUPER+SHIFT+RIGHT",
+      "action": "window.move_next_screen"
+    },
+    "workspace.previous": {
+      "key": "SUPER+CTRL+LEFT",
+      "action": "workspace.previous"
+    },
+    "workspace.next": {
+      "key": "SUPER+CTRL+RIGHT",
+      "action": "workspace.next"
+    },
+    "window.move_previous_workspace": {
+      "key": "SUPER+CTRL+SHIFT+LEFT",
+      "action": "window.move_previous_workspace"
+    },
+    "window.move_next_workspace": {
+      "key": "SUPER+CTRL+SHIFT+RIGHT",
+      "action": "window.move_next_workspace"
+    },
+    "overview.toggle": {
+      "key": "SUPER+TAB",
+      "action": "overview.toggle"
+    },
+    "desktop.show": {
+      "key": "SUPER+D",
+      "action": "desktop.show"
+    },
+    "application.files": {
+      "key": "SUPER+E",
+      "action": "application.launch",
+      "parameters": {
+        "application": "files"
+      }
+    },
+    "application.settings": {
+      "key": "SUPER+I",
+      "action": "application.launch",
+      "parameters": {
+        "application": "settings"
+      }
+    },
+    "system.lock": {
+      "key": "SUPER+L",
+      "action": "system.lock"
+    },
+    "screenshot.region": {
+      "key": "SUPER+SHIFT+S",
+      "action": "screenshot.region"
+    },
+    "application.terminal": {
+      "key": "SUPER+T",
+      "action": "application.launch",
+      "parameters": {
+        "application": "terminal"
+      }
+    },
+    "application.browser": {
+      "key": "SUPER+B",
+      "action": "application.launch",
+      "parameters": {
+        "application": "browser"
+      }
+    },
+    "window.close": {
+      "key": "SUPER+W",
+      "action": "window.close"
+    },
+    "application.task-manager": {
+      "key": "SUPER+SHIFT+ESC",
+      "action": "application.launch",
+      "parameters": {
+        "application": "task-manager"
+      }
+    }
   }
 }

@@ -10,6 +10,7 @@ class Shortcut:
 	action: str
 	parameters: dict[str, Any] = field(default_factory=dict)
 	description: str | None = None
+	name: str | None = None  # stable semantic identifier for named hotkeys
 
 
 @dataclass(frozen=True)

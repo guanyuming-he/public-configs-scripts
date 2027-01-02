@@ -12,17 +12,17 @@
     "power.display_timeout_minutes": 15,
     "mouse.acceleration_enabled": false
   },
-  "shortcuts": [
-    {
+  "hotkeys": {
+    "overview.toggle": {
       "key": "SUPER+SPACE",
       "action": "overview.toggle"
     },
-    {
+    "application.task-manager": {
       "key": "SUPER+ESC",
       "action": "application.launch",
       "parameters": {
         "application": "task-manager"
       }
     }
-  ]
+  }
 }
