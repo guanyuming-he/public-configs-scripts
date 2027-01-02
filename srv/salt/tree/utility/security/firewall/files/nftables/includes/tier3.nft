@@ -2,11 +2,10 @@
 # Open:  sudo nft add element inet filter tcp_open '{ 22 timeout 1h }'
 # Close: sudo nft delete element inet filter tcp_open '{ 22 }'
 # Closing blocks new connections only.
-# With tier2-egress.nft on, replies outside the VPN also need an output rule.
+# With tier2-egress.nft on, its reply-direction rule lets the replies out.
 table inet filter {
     set tcp_open {
         type inet_service; flags timeout;
     }
 }
-add rule inet filter input ct state invalid drop
 add rule inet filter input tcp dport @tcp_open ct state new accept

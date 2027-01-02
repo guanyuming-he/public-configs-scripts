@@ -4,7 +4,7 @@ table inet filter {
     chain dhcp_in {
         # Byte checks: @th,offset,length in bits from the start of the UDP header.
         # DHCPv6: message type must be Advertise (2) or Reply (7).
-        ip6 saddr fe80::/10 udp sport 547 udp dport 546 @th,64,8 { 2, 7 } accept
+        ip6 saddr fe80::/10 ip6 daddr fe80::/10 udp sport 547 udp dport 546 @th,64,8 { 2, 7 } accept
         # DHCPv4: must be a server reply (op 2) with the DHCP magic cookie.
         # Usually not needed: most DHCPv4 clients bypass nftables (raw sockets).
         # Uncomment only if you fail to get an IPv4 address.
@@ -12,8 +12,13 @@ table inet filter {
     }
     # used only when tier2-egress.nft is enabled
     chain dhcp_out {
-        udp sport 68 udp dport 67 accept
-        udp sport 546 udp dport 547 accept
+        # DHCPv4 requests (op 1 + magic cookie)
+        # first contact, no address yet: broadcast only
+        ip saddr 0.0.0.0 ip daddr 255.255.255.255 udp sport 68 udp dport 67 @th,64,8 1 @th,1952,32 0x63825363 accept
+        # renew, rebind, release: you already have an address
+        ip saddr != 0.0.0.0 udp sport 68 udp dport 67 @th,64,8 1 @th,1952,32 0x63825363 accept
+        # DHCPv6 client messages, link-local to the DHCP multicast group
+        ip6 saddr fe80::/10 ip6 daddr ff02::1:2 udp sport 546 udp dport 547 @th,64,8 { 1, 3, 4, 5, 6, 8, 9, 11 } accept
     }
 }
 add rule inet filter input jump dhcp_in

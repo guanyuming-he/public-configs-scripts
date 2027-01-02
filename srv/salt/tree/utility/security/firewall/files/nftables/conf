@@ -20,10 +20,9 @@ flush ruleset    # also removes Docker, libvirt and firewalld rules
 # Inbound
 include "/etc/nftables/tier1.nft"
 include "/etc/nftables/tier2-common.nft"
+include "/etc/nftables/tier2-ipv6.nft"
 # Only if dhcp doesn't work
 #include "/etc/nftables/tier2-dhcp.nft"
-include "/etc/nftables/tier2-ipv4.nft"
-include "/etc/nftables/tier2-ipv6.nft"
 
 # Outbound filtering: off unless needed.
 # The egress file must come before vpn, proxy and web.
