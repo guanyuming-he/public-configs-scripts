@@ -78,7 +78,16 @@ def apply_configuration(
 
 	settings = {}
 	for key, value in config.settings.items():
-		if key in backend.capabilities:
+		if key in backend.capabilities and key == "taskbar.pinned":
+			pins = []
+			for app in value:
+				ids = config.pins.get(app, {}).get(backend.name)
+				if ids:
+					pins.append(list(ids))
+				else:
+					skip(f"{key}:{app}", "application has no pin identifier")
+			settings[key] = pins
+		elif key in backend.capabilities:
 			settings[key] = value
 		else:
 			skip(key, "setting is not supported")
@@ -97,7 +106,12 @@ def apply_configuration(
 		skip(item, reason)
 
 	# Restore slots we own that the configuration no longer mentions.
-	for slot in [s for s in ledger if s not in plan.slots]:
+	stale = [
+		s
+		for s in ledger
+		if s not in plan.slots and not s.endswith(tuple(plan.retain))
+	]
+	for slot in stale:
 		entry = ledger[slot]
 		try:
 			if backend.read(slot) != entry["applied"]:

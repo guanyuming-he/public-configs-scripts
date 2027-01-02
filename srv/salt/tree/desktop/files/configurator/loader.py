@@ -54,6 +54,7 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 	launchers: dict[str, dict[str, tuple[str, ...]]] = {}
 	shortcuts: dict[str, dict] = {}
 	hotkeys: dict[str, dict | None] = {}
+	pins: dict[str, dict[str, tuple[str, ...]]] = {}
 	settings: dict[str, Any] = {}
 
 	for label, data in documents:
@@ -71,6 +72,13 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 						f"{', '.join(BACKEND_NAMES)})"
 					)
 				commands[backend] = tuple(argv)
+			for backend, ids in spec.get("pin", {}).items():
+				if backend not in BACKEND_NAMES:
+					errors.append(
+						f"{label}: applications.{app}.pin: unknown "
+						f"backend {backend!r}"
+					)
+				pins.setdefault(app, {})[backend] = tuple(ids)
 		for name, item in data.get("hotkeys", {}).items():
 			hotkeys[name] = item
 		seen: set[str] = set()
@@ -84,6 +92,10 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 				errors.append(f"{label}: duplicate shortcut key {key}")
 			seen.add(key)
 			shortcuts[key] = item
+			for name, named in list(hotkeys.items()):
+				if named and named["key"].upper() == item["key"].upper():
+					if name not in data.get("hotkeys", {}):
+						del hotkeys[name]
 		settings.update(data.get("settings", {}))
 
 	# Resolve the named hotkey map after all overlays have been merged.
@@ -126,6 +138,10 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 				f"setting {key}: {p}" for p in _problems(SETTINGS[key], value)
 			]
 
+	for app in settings.get("taskbar.pinned", []) if not errors else []:
+		if app not in launchers:
+			errors.append(f"taskbar.pinned: unknown application {app!r}")
+
 	if errors:
 		raise ConfigurationError(
 			"Invalid desktop configuration:\n- " + "\n- ".join(errors)
@@ -144,6 +160,7 @@ def from_documents(documents: list[tuple[str, Any]]) -> Configuration:
 			for key, item in shortcuts.items()
 		),
 		settings=settings,
+		pins=pins,
 	)
 
 

@@ -13,6 +13,11 @@
         "windows": [
           "cmd.exe"
         ]
+      },
+      "pin": {
+        "kde": [
+          "org.kde.konsole.desktop"
+        ]
       }
     },
     "browser": {
@@ -27,6 +32,13 @@
         "windows": [
           "firefox"
         ]
+      },
+      "pin": {
+        "kde": [
+          "firefox-esr.desktop",
+          "org.mozilla.firefox.desktop",
+          "firefox.desktop"
+        ]
       }
     },
     "files": {
@@ -40,6 +52,11 @@
         ],
         "windows": [
           "explorer.exe"
+        ]
+      },
+      "pin": {
+        "kde": [
+          "org.kde.dolphin.desktop"
         ]
       }
     },
@@ -97,7 +114,16 @@
     "file_manager.confirm_delete": true,
     "file_manager.single_click": false,
     "window_manager.focus_policy": "click",
-    "workspaces.count": 4
+    "workspaces.count": 4,
+    "taskbar.pinned": [
+      "files",
+      "browser",
+      "terminal"
+    ],
+    "file_manager.show_extensions": true,
+    "network.wifi_enabled": false,
+    "network.bluetooth_enabled": false,
+    "privacy.location_enabled": false
   },
   "hotkeys": {
     "window.tile_left": {

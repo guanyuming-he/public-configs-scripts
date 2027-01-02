@@ -17,6 +17,11 @@
         "additionalProperties": false,
         "properties": {
           "description": {"type": "string"},
+          "pin": {
+            "type": "object",
+            "description": "Taskbar launcher identifiers per backend; the first installed one is pinned.",
+            "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+          },
           "launch": {
             "type": "object",
             "description": "Launch argv per backend name (kde, xfce4, windows).",

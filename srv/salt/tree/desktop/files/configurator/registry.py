@@ -55,13 +55,26 @@ _MINUTES = {"type": "integer", "minimum": 0, "maximum": 1440}
 SETTINGS: dict[str, dict] = {
 	"appearance.color_scheme": {"enum": ["light", "dark"]},
 	"appearance.cursor_size": {
-		"type": "integer", "minimum": 8, "maximum": 128
+		"type": "integer",
+		"minimum": 8,
+		"maximum": 128,
 	},
 	"appearance.cursor_theme": {"type": "string", "minLength": 1},
 	"appearance.font_antialiasing": {"type": "boolean"},
-	"display.scale_percent": {"type": "integer", "minimum": 50, "maximum": 300},
+	"display.scale_percent": {
+		"type": "integer",
+		"minimum": 50,
+		"maximum": 300,
+	},
 	"display.brightness_percent": _PERCENT,
-	"display.orientation": {"enum": ["landscape", "portrait", "inverted_landscape", "inverted_portrait"]},
+	"display.orientation": {
+		"enum": [
+			"landscape",
+			"portrait",
+			"inverted_landscape",
+			"inverted_portrait",
+		]
+	},
 	"display.resolution": {
 		"type": "object",
 		"additionalProperties": False,
@@ -89,13 +102,21 @@ SETTINGS: dict[str, dict] = {
 	},
 	"input.numlock_on_login": {"type": "boolean"},
 	"mouse.double_click_interval_ms": {
-		"type": "integer", "minimum": 100, "maximum": 1000
+		"type": "integer",
+		"minimum": 100,
+		"maximum": 1000,
 	},
 	"mouse.acceleration_enabled": {"type": "boolean"},
 	"touchpad.natural_scrolling": {"type": "boolean"},
 	"touchpad.tap_to_click": {"type": "boolean"},
 	"automount.removable_media": {"type": "boolean"},
 	"kde.cursor_shake_enlargement": {"type": "boolean"},
+	"display.hdr": {"type": "boolean"},
+	"file_manager.show_extensions": {"type": "boolean"},
+	"network.wifi_enabled": {"type": "boolean"},
+	"network.bluetooth_enabled": {"type": "boolean"},
+	"privacy.location_enabled": {"type": "boolean"},
+	"taskbar.pinned": {"type": "array", "items": {"type": "string"}},
 	"sound.output_volume_percent": _PERCENT,
 	"sound.output_muted": {"type": "boolean"},
 	"notifications.enabled": {"type": "boolean"},

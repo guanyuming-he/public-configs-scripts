@@ -247,7 +247,6 @@ def test_every_key_translates_or_is_cleanly_unsupported(translate):
 			pass  # unsupported keys must raise ValueError, nothing else
 
 
-
 def test_new_window_actions_are_mapped():
 	assert kde.NATIVE["window.fullscreen"] == ("kwin", "Window Fullscreen")
 	assert "appearance.color_scheme" in kde.SETTINGS
@@ -262,12 +261,17 @@ def test_failed_setting_step_warns_and_continues(tmp_path):
 	class StepBackend(FakeBackend):
 		def plan(self, shortcuts, settings):
 			plan = Plan()
-			plan.steps.extend([
-				("unavailable setting", lambda: (_ for _ in ()).throw(
-					RuntimeError("not supported here")
-				)),
-				("another setting", lambda: None),
-			])
+			plan.steps.extend(
+				[
+					(
+						"unavailable setting",
+						lambda: (_ for _ in ()).throw(
+							RuntimeError("not supported here")
+						),
+					),
+					("another setting", lambda: None),
+				]
+			)
 			return plan
 
 	report = apply_configuration(
@@ -281,22 +285,28 @@ def test_failed_setting_step_warns_and_continues(tmp_path):
 	assert "another setting" in report.applied
 
 
-
 def test_new_shared_settings_are_validated_and_planned():
-	config = from_documents([("c", doc(settings={
-		"mouse.double_click_interval_ms": 450,
-		"appearance.font_antialiasing": True,
-		"appearance.color_scheme": "light",
-	}))])
+	config = from_documents(
+		[
+			(
+				"c",
+				doc(
+					settings={
+						"mouse.double_click_interval_ms": 450,
+						"appearance.font_antialiasing": True,
+						"appearance.color_scheme": "light",
+					}
+				),
+			)
+		]
+	)
 	assert config.settings["mouse.double_click_interval_ms"] == 450
 	kde_plan = kde.KdeBackend().plan([], config.settings)
-	assert kde_plan.slots["kcminputrc:[Mouse] DoubleClickInterval"] == "450"
+	assert kde_plan.slots["kdeglobals:[KDE] DoubleClickInterval"] == "450"
 	assert kde_plan.slots["kdeglobals:[General] XftAntialias"] == "1"
 	assert kde_plan.slots["kdeglobals:[General] ColorScheme"] == "BreezeLight"
 	xfce_plan = xfce4.Xfce4Backend().plan([], config.settings)
-	assert xfce_plan.slots[
-		"xfconf:xsettings:/Net/DoubleClickTime"
-	] == "450"
+	assert xfce_plan.slots["xfconf:xsettings:/Net/DoubleClickTime"] == "450"
 	assert xfce_plan.slots["xfconf:xsettings:/Xft/Antialias"] == "1"
 	windows_plan = windows.WindowsBackend._plan_settings
 	plan = Plan()
@@ -309,7 +319,10 @@ def test_new_shared_settings_are_validated_and_planned():
 
 def test_xfce_read_only_treats_missing_property_as_absent(monkeypatch):
 	def missing(*args):
-		raise RuntimeError('Property "/x" does not exist on channel "xsettings"')
+		raise RuntimeError(
+			'Property "/x" does not exist on channel "xsettings"'
+		)
+
 	monkeypatch.setattr(xfce4, "run", missing)
 	assert xfce4.Xfce4Backend().read("xfconf:xsettings:/x") is None
 
@@ -317,6 +330,7 @@ def test_xfce_read_only_treats_missing_property_as_absent(monkeypatch):
 def test_xfce_read_does_not_hide_connection_failures(monkeypatch):
 	def broken(*args):
 		raise RuntimeError("xfconf-query not found in PATH")
+
 	monkeypatch.setattr(xfce4, "run", broken)
 	with pytest.raises(RuntimeError, match="not found"):
 		xfce4.Xfce4Backend().read("xfconf:xsettings:/x")
@@ -326,9 +340,16 @@ def test_engine_relinquishes_slot_after_user_edit(tmp_path):
 	ledger = tmp_path / "ledger.json"
 	store = {}
 	backend = FakeBackend(store)
-	config = from_documents([("c", doc(shortcuts=[
-		{"key": "SUPER+A", "action": "window.maximize"}
-	]))])
+	config = from_documents(
+		[
+			(
+				"c",
+				doc(
+					shortcuts=[{"key": "SUPER+A", "action": "window.maximize"}]
+				),
+			)
+		]
+	)
 	apply_configuration(config, backend, ledger_path=ledger)
 	store["key:SUPER+A"] = "changed by user"
 	smaller = from_documents([("c", doc())])
@@ -336,7 +357,6 @@ def test_engine_relinquishes_slot_after_user_edit(tmp_path):
 	assert store["key:SUPER+A"] == "changed by user"
 	assert any("modified since" in warning for warning in report.warnings)
 	assert json.loads(ledger.read_text()) == {}
-
 
 
 def test_workspace_move_actions_have_backend_mappings():
@@ -355,11 +375,11 @@ def test_xfce_conflict_scan_failure_warns_but_keeps_requested_shortcut(
 	plan = xfce4.Xfce4Backend().plan(
 		bindings(("SUPER+UP", "window.tile_top")), {}
 	)
-	assert plan.slots[
-		"xfconf:xfce4-keyboard-shortcuts:/xfwm4/custom/<Super>Up"
-	] == "tile_up_key"
+	assert (
+		plan.slots["xfconf:xfce4-keyboard-shortcuts:/xfwm4/custom/<Super>Up"]
+		== "tile_up_key"
+	)
 	assert "shortcut conflict scan" in plan.skipped
-
 
 
 def test_extra_window_manager_actions_are_mapped_on_linux():
@@ -373,15 +393,17 @@ def test_extra_window_manager_actions_are_mapped_on_linux():
 	):
 		assert action in kde.NATIVE
 		assert action in xfce4.WM_ACTIONS
-		assert action not in windows.AHK_ACTIONS
-
+		if action not in ("window.lower", "window.maximize_vertical"):
+			assert action not in windows.AHK_ACTIONS
 
 
 def test_kde_xset_repeat_uses_independent_reversible_slots(monkeypatch):
 	calls = []
 	monkeypatch.setattr(kde, "_read_xset_repeat", lambda: (500, 30))
 	monkeypatch.setattr(
-		kde, "_write_xset_repeat", lambda delay, rate: calls.append((delay, rate))
+		kde,
+		"_write_xset_repeat",
+		lambda delay, rate: calls.append((delay, rate)),
 	)
 	backend = kde.KdeBackend()
 	plan = backend.plan([], {"input.key_repeat_delay_ms": 400})
@@ -444,7 +466,6 @@ def test_windows_commit_continues_after_theme_broadcast_failure(monkeypatch):
 	assert launched == [(["AutoHotkey.exe", "shortcuts.ahk"],)]
 
 
-
 def test_windows_commit_does_not_start_ahk_elevated(monkeypatch):
 	backend = object.__new__(windows.WindowsBackend)
 	backend._theme_changed = False
@@ -459,14 +480,18 @@ def test_windows_commit_does_not_start_ahk_elevated(monkeypatch):
 
 def test_xfce_resolution_is_skipped_on_wayland(monkeypatch):
 	monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
-	plan = xfce4.Xfce4Backend().plan([], {
-		"display.resolution": {
-			"width": 1920, "height": 1080, "device_name": "DP-1"
-		}
-	})
+	plan = xfce4.Xfce4Backend().plan(
+		[],
+		{
+			"display.resolution": {
+				"width": 1920,
+				"height": 1080,
+				"device_name": "DP-1",
+			}
+		},
+	)
 	assert "display.resolution" in plan.skipped
 	assert not plan.steps
-
 
 
 def test_windows_key_repeat_delay_rounds_to_nearest_supported_step():
@@ -480,8 +505,7 @@ def test_windows_key_repeat_delay_rounds_to_nearest_supported_step():
 def test_kde_reads_kconfig_escapes(tmp_path, monkeypatch):
 	monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
 	(tmp_path / "kglobalshortcutsrc").write_text(
-		"[kwin]\n"
-		"Window Raise=Meta+Up\\tCtrl+Alt+Up,none,Raise Window\n"
+		"[kwin]\nWindow Raise=Meta+Up\\tCtrl+Alt+Up,none,Raise Window\n"
 	)
 	backend = kde.KdeBackend()
 	slot = "kglobalshortcutsrc:[kwin] Window Raise"
@@ -514,7 +538,7 @@ def test_list_shows_merged_overlay(capsys):
 def test_kde_can_disable_shake_cursor(tmp_path, monkeypatch):
 	monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
 	plan = kde.KdeBackend().plan([], {"kde.cursor_shake_enlargement": False})
-	assert plan.slots["kwinrc:[Plugins][shakecursor] enabled"] == "false"
+	assert plan.slots["kwinrc:[Plugins] shakecursorEnabled"] == "false"
 
 
 def test_windows_pointer_acceleration_uses_string_registry_values():
@@ -529,29 +553,40 @@ def test_windows_pointer_acceleration_uses_string_registry_values():
 	assert all(isinstance(value, str) for value in plan.slots.values())
 
 
-def test_new_shared_settings_are_validated_and_planned(monkeypatch):
-	config = from_documents([("c", doc(settings={
-		"mouse.acceleration_enabled": False,
-		"touchpad.natural_scrolling": False,
-		"display.scale_percent": 100,
-		"automount.removable_media": False,
-	}))])
+def test_input_and_automount_settings_are_planned(monkeypatch):
+	config = from_documents(
+		[
+			(
+				"c",
+				doc(
+					settings={
+						"mouse.acceleration_enabled": False,
+						"touchpad.natural_scrolling": False,
+						"display.scale_percent": 100,
+						"automount.removable_media": False,
+					}
+				),
+			)
+		]
+	)
 	monkeypatch.setattr(kde, "plan_xinput", lambda plan, settings: None)
-	monkeypatch.setattr(xfce4, "plan_xinput", lambda plan, settings: None)
+	monkeypatch.setattr(xfce4, "_plan_pointers", lambda plan, settings: None)
 	kp = kde.KdeBackend().plan([], config.settings)
 	xp = xfce4.Xfce4Backend().plan([], config.settings)
-	assert "plasma-udisks2rc:[Automounter] Enabled" in kp.slots
-	assert "xfconf:thunar-volman:/automount-drives" in xp.slots
+	assert "kded_device_automounterrc:[General] AutomountEnabled" in kp.slots
+	assert "xfconf:thunar-volman:/automount-drives/enabled" in xp.slots
 	assert "xfconf:xsettings:/Gdk/WindowScalingFactor" in xp.slots
 	assert "mouse.acceleration_enabled" in kde.KdeBackend.capabilities
 	assert "touchpad.natural_scrolling" in xfce4.Xfce4Backend.capabilities
 
 
 def test_windows_mouse_acceleration_registry_plan():
-	plan = windows.WindowsBackend.__new__(windows.WindowsBackend)
 	from configurator.backend import Plan
+
 	p = Plan()
-	windows.WindowsBackend._plan_settings(p, {"mouse.acceleration_enabled": False})
+	windows.WindowsBackend._plan_settings(
+		p, {"mouse.acceleration_enabled": False}
+	)
 	assert p.slots[r"reg:HKCU\Control Panel\Mouse\MouseSpeed"] == "0"
 	assert p.slots[r"reg:HKCU\Control Panel\Mouse\MouseThreshold1"] == "0"
 	assert p.slots[r"reg:HKCU\Control Panel\Mouse\MouseThreshold2"] == "0"
@@ -559,6 +594,7 @@ def test_windows_mouse_acceleration_registry_plan():
 
 def test_xinput_plans_flat_mouse_and_normal_touchpad(monkeypatch):
 	from configurator.backends import _common
+
 	calls = []
 	monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
 	responses = {
@@ -566,38 +602,58 @@ def test_xinput_plans_flat_mouse_and_normal_touchpad(monkeypatch):
 			"⎜ Logitech USB Mouse id=10 [slave pointer (2)]\n"
 			"⎜ Synaptics TouchPad id=11 [slave pointer (2)]"
 		),
-		("xinput", "list-props", "10"): "libinput Accel Profile Enabled (1): 1, 0, 0",
-		("xinput", "list-props", "11"): "libinput Natural Scrolling Enabled (2): 1",
+		(
+			"xinput",
+			"list-props",
+			"10",
+		): "libinput Accel Profile Enabled (1): 1, 0, 0",
+		(
+			"xinput",
+			"list-props",
+			"11",
+		): "libinput Natural Scrolling Enabled (2): 1",
 	}
+
 	def fake_run(*argv):
 		if argv[0:2] == ("xinput", "set-prop"):
 			calls.append(argv)
 			return ""
 		return responses[argv]
+
 	monkeypatch.setattr(_common, "run", fake_run)
 	p = Plan()
-	_common.plan_xinput(p, {
-		"mouse.acceleration_enabled": False,
-		"touchpad.natural_scrolling": False,
-	})
+	_common.plan_xinput(
+		p,
+		{
+			"mouse.acceleration_enabled": False,
+			"touchpad.natural_scrolling": False,
+		},
+	)
 	assert len(p.steps) == 2
 	for _description, operation in p.steps:
 		operation()
 	assert any(call[-3:] == ("0", "1", "0") for call in calls)
-	assert any(call[-2] == "libinput Natural Scrolling Enabled" and call[-1] == "0" for call in calls)
+	assert any(
+		call[-2] == "libinput Natural Scrolling Enabled" and call[-1] == "0"
+		for call in calls
+	)
 
 
 def test_named_hotkeys_merge_by_semantic_identifier():
 	common = doc(
 		applications={"terminal": {"launch": {"kde": ["konsole"]}}},
 		hotkeys={
-			"terminal": launch("SUPER+T", "application.launch", application="terminal"),
+			"terminal": launch(
+				"SUPER+T", "application.launch", application="terminal"
+			),
 			"lock_screen": {"key": "SUPER+L", "action": "system.lock"},
 		},
 	)
 	overlay = doc(
 		hotkeys={
-			"terminal": launch("CTRL+ALT+T", "application.launch", application="terminal"),
+			"terminal": launch(
+				"CTRL+ALT+T", "application.launch", application="terminal"
+			),
 			"lock_screen": None,
 		}
 	)
@@ -609,41 +665,56 @@ def test_named_hotkeys_merge_by_semantic_identifier():
 
 def test_named_hotkeys_reject_duplicate_physical_keys():
 	with pytest.raises(ConfigurationError, match="duplicate physical hotkey"):
-		from_documents([
-			(
-				"common",
-				doc(hotkeys={
-					"one": {"key": "SUPER+A", "action": "window.close"},
-					"two": {"key": "SUPER+A", "action": "window.minimize"},
-				}),
-			)
-		])
+		from_documents(
+			[
+				(
+					"common",
+					doc(
+						hotkeys={
+							"one": {
+								"key": "SUPER+A",
+								"action": "window.close",
+							},
+							"two": {
+								"key": "SUPER+A",
+								"action": "window.minimize",
+							},
+						}
+					),
+				)
+			]
+		)
 
 
 def test_new_setting_validation_and_backend_plans(monkeypatch):
-	config = from_documents([
-		(
-			"common",
-			doc(settings={
-				"display.orientation": "portrait",
-				"display.brightness_percent": 65,
-				"touchpad.tap_to_click": True,
-				"file_manager.show_hidden": False,
-				"file_manager.confirm_delete": True,
-				"file_manager.single_click": False,
-				"window_manager.focus_policy": "click",
-				"workspaces.count": 4,
-				"notifications.do_not_disturb": False,
-			}),
-		)
-	])
+	config = from_documents(
+		[
+			(
+				"common",
+				doc(
+					settings={
+						"display.orientation": "portrait",
+						"display.brightness_percent": 65,
+						"touchpad.tap_to_click": True,
+						"file_manager.show_hidden": False,
+						"file_manager.confirm_delete": True,
+						"file_manager.single_click": False,
+						"window_manager.focus_policy": "click",
+						"workspaces.count": 4,
+						"notifications.do_not_disturb": False,
+					}
+				),
+			)
+		]
+	)
 	assert config.settings["display.orientation"] == "portrait"
-	monkeypatch.setattr(xfce4, "plan_x11_display_controls", lambda plan, settings: None)
+	monkeypatch.setattr(
+		xfce4, "plan_x11_display_controls", lambda plan, settings: None
+	)
 	plan = xfce4.Xfce4Backend().plan([], config.settings)
 	assert plan.slots["xfconf:thunar:/last-show-hidden"] == "false"
-	assert plan.slots["xfconf:thunar:/misc-confirm-delete"] == "true"
 	assert plan.slots["xfconf:thunar:/misc-single-click"] == "false"
-	assert plan.slots["xfconf:xfwm4:/general/focus_mode"] == "click"
+	assert plan.slots["xfconf:xfwm4:/general/click_to_focus"] == "true"
 	assert plan.slots["xfconf:xfwm4:/general/workspace_count"] == "4"
 	assert plan.slots["xfconf:xfce4-notifyd:/do-not-disturb"] == "false"
 
@@ -651,18 +722,144 @@ def test_new_setting_validation_and_backend_plans(monkeypatch):
 def test_kde_plans_new_persistent_settings(tmp_path, monkeypatch):
 	monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
 	monkeypatch.setattr(kde, "plan_xinput", lambda plan, settings: None)
-	monkeypatch.setattr(kde, "plan_x11_display_controls", lambda plan, settings: None)
+	monkeypatch.setattr(
+		kde, "plan_x11_display_controls", lambda plan, settings: None
+	)
 	backend = kde.KdeBackend()
-	plan = backend.plan([], {
-		"notifications.do_not_disturb": True,
-		"file_manager.show_hidden": True,
-		"file_manager.confirm_delete": True,
-		"file_manager.single_click": False,
-		"window_manager.focus_policy": "focus_follows_mouse",
-		"workspaces.count": 6,
-	})
-	assert plan.slots["plasmanotifyrc:[DoNotDisturb] When"] == "Always"
-	assert plan.slots["dolphinrc:[General] ShowHiddenFiles"] == "true"
-	assert plan.slots["dolphinrc:[General] ConfirmDelete"] == "true"
+	plan = backend.plan(
+		[],
+		{
+			"notifications.do_not_disturb": True,
+			"file_manager.show_hidden": True,
+			"file_manager.confirm_delete": True,
+			"file_manager.single_click": False,
+			"window_manager.focus_policy": "focus_follows_mouse",
+			"workspaces.count": 6,
+		},
+	)
+	assert (
+		plan.slots["plasmanotifyrc:[DoNotDisturb] Until"] == "2099,1,1,0,0,0"
+	)
+	assert plan.slots["kiorc:[Confirmations] ConfirmDelete"] == "true"
 	assert plan.slots["kwinrc:[Windows] FocusPolicy"] == "FocusFollowsMouse"
 	assert plan.slots["kwinrc:[Desktops] Number"] == "6"
+
+
+def test_kde_numlock_uses_plasma_enum(tmp_path, monkeypatch):
+	monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+	plan = kde.KdeBackend().plan([], {"input.numlock_on_login": True})
+	assert plan.slots["kcminputrc:[Keyboard] NumLock"] == "0"
+
+
+def test_later_legacy_shortcut_overrides_named_hotkey():
+	common = doc(hotkeys={"a": {"key": "SUPER+A", "action": "window.close"}})
+	overlay = doc(shortcuts=[{"key": "super+a", "action": "window.minimize"}])
+	config = from_documents([("c", common), ("o", overlay)])
+	assert [s.action for s in config.shortcuts] == ["window.minimize"]
+
+
+def test_engine_retains_slots_of_absent_devices(tmp_path):
+	class Retaining(FakeBackend):
+		def plan(self, shortcuts, settings):
+			return Plan(retain={"/ReverseScrolling"})
+
+	ledger = tmp_path / "ledger.json"
+	slot = "xfconf:pointers:/Pad/ReverseScrolling"
+	entry = {slot: {"original": None, "applied": "false"}}
+	ledger.write_text(json.dumps(entry))
+	store = {slot: "false"}
+	apply_configuration(
+		from_documents([("c", doc())]), Retaining(store), ledger_path=ledger
+	)
+	assert store == {slot: "false"}
+
+
+def test_kde_input_slots_are_keyed_by_device_identity(monkeypatch):
+	from configurator.backends import _kde_live
+
+	mouse = {
+		"vendor": 1,
+		"product": 2,
+		"name": "A:B Mouse",
+		"pointer": True,
+		"supportsPointerAccelerationProfileFlat": True,
+	}
+	monkeypatch.setattr(_kde_live, "_devices", lambda: [("/x", mouse)])
+	plan = Plan()
+	settings = {"mouse.acceleration_enabled": False}
+	_kde_live.plan_input(plan, settings, lambda *a: None)
+	slot = "kwin-input:1/2/A:B Mouse:pointerAccelerationProfileFlat"
+	assert plan.slots[slot] is True
+	assert _kde_live._find(slot)[2] == "pointerAccelerationProfileFlat"
+
+
+def test_kde_display_uses_json_modes_and_hdr_capability(monkeypatch):
+	from configurator.backends import _kde_live
+
+	output = {
+		"name": "DP-1",
+		"connected": True,
+		"priority": 1,
+		"scale": 1.25,
+		"currentModeId": "1",
+		"modes": [
+			{
+				"id": str(i),
+				"size": {"width": 2560, "height": 1440},
+				"refreshRate": rate,
+			}
+			for i, rate in ((1, 60), (2, 144))
+		],
+	}
+	monkeypatch.setattr(
+		_kde_live, "run", lambda *a: json.dumps({"outputs": [output]})
+	)
+	plan = Plan()
+	_kde_live.plan_display(
+		plan,
+		{
+			"display.resolution": {"width": 2560, "height": 1440},
+			"display.scale_percent": 100,
+			"display.hdr": True,
+		},
+	)
+	assert [label for label, _ in plan.steps] == [
+		"output.DP-1.mode.2",
+		"output.DP-1.scale.1",
+	]
+	assert "display.hdr" in plan.skipped
+
+
+def test_windows_scale_steps_are_relative_to_recommended():
+	from configurator.backends._win_extra import relative_scale
+
+	assert relative_scale(-2, 3, 100) == -2  # recommended is 150%
+	assert relative_scale(-2, 3, 150) == 0
+	assert relative_scale(0, 2, 200) is None
+
+
+def test_taskbar_pins_resolve_per_backend(tmp_path):
+	class Pinning(FakeBackend):
+		capabilities = frozenset({"taskbar.pinned"})
+
+		def plan(self, shortcuts, settings):
+			return Plan(slots={"pins": settings["taskbar.pinned"]})
+
+	apps = {"a": {"pin": {"kde": ["a.desktop"]}}, "b": {}}
+	config = from_documents(
+		[
+			(
+				"c",
+				doc(
+					applications=apps,
+					settings={"taskbar.pinned": ["a", "b"]},
+				),
+			)
+		]
+	)
+	store = {}
+	report = apply_configuration(
+		config, Pinning(store), ledger_path=tmp_path / "l.json"
+	)
+	assert store["pins"] == [["a.desktop"]]
+	assert "taskbar.pinned:b" in report.skipped

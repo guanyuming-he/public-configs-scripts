@@ -52,6 +52,9 @@ class Plan:
 	slots: dict[str, Any] = field(default_factory=dict)
 	steps: list[Step] = field(default_factory=list)
 	skipped: dict[str, str] = field(default_factory=dict)  # item -> reason
+	# Slot suffixes that must not be restored merely because the device
+	# owning them is currently absent.
+	retain: set[str] = field(default_factory=set)
 
 	def skip(self, item: str, reason: str) -> None:
 		self.skipped[item] = reason

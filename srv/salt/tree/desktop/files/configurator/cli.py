@@ -21,7 +21,11 @@ def _paths(common: str, backend: str, overlay: str | None) -> list[Path]:
 def _show(config) -> None:
 	print("shortcuts:")
 	for shortcut in config.shortcuts:
-		parts = [shortcut.name or str(shortcut.key), str(shortcut.key), shortcut.action]
+		parts = [
+			shortcut.name or str(shortcut.key),
+			str(shortcut.key),
+			shortcut.action,
+		]
 		parts += [f"{k}={v}" for k, v in shortcut.parameters.items()]
 		print("  " + "  ".join(parts))
 	print("settings:")
@@ -55,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
 	)
 	show.add_argument("config", help="unified configuration JSON")
 	show.add_argument("--backend", required=True, choices=BACKEND_NAMES)
-	show.add_argument("--overlay", help="overlay JSON (default: <backend>.json)")
+	show.add_argument(
+		"--overlay", help="overlay JSON (default: <backend>.json)"
+	)
 	args = parser.parse_args(argv)
 
 	if args.command == "validate":

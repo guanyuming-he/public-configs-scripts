@@ -1,5 +1,7 @@
 """Helpers shared by the backends."""
 
+import os
+import re
 import shutil
 import subprocess
 from collections.abc import Mapping
@@ -16,7 +18,13 @@ def run(*argv: str) -> str:
 	exe = shutil.which(argv[0])
 	if not exe:
 		raise RuntimeError(f"{argv[0]} not found in PATH")
-	result = subprocess.run([exe, *argv[1:]], capture_output=True, text=True)
+	result = subprocess.run(
+		[exe, *argv[1:]],
+		capture_output=True,
+		text=True,
+		# Parsed output and error messages must not be translated.
+		env={**os.environ, "LC_ALL": "C.UTF-8", "LANGUAGE": "C"},
+	)
 	if result.returncode:
 		detail = (result.stderr or result.stdout).strip()
 		raise RuntimeError(f"{argv[0]} failed: {detail}")
@@ -72,77 +80,141 @@ def plan_pactl(plan: Plan, settings: Mapping[str, Any]) -> None:
 		)
 
 
+def x11_pointers() -> list[tuple[str, str, str, bool]]:
+	"""(name, id, properties, is_touchpad) of each physical X11 pointer."""
+	devices = []
+	for line in run("xinput", "list", "--short").splitlines():
+		match = re.search(r"([^\t]+?)\s+id=(\d+)", line)
+		if not match or "pointer" not in line:
+			continue
+		if "master" in line or "XTEST" in line or "Virtual core" in line:
+			continue
+		name = match.group(1).lstrip(" \u239c\u21b3\u23a1\u23a3").strip()
+		props = run("xinput", "list-props", match.group(2))
+		touch = "libinput Tapping Enabled" in props or bool(
+			re.search("touchpad|trackpad", name, re.IGNORECASE)
+		)
+		devices.append((name, match.group(2), props, touch))
+	return devices
+
+
+def flat_profile(props: str) -> list[int] | None:
+	"""The accel profile array selecting "flat", sized for this driver."""
+	match = re.search(r"libinput Accel Profile Enabled \(\d+\):(.*)", props)
+	if not match:
+		return None
+	return [0, 1, 0][: max(2, len(match.group(1).split(",")))]
+
+
+INPUT_KEYS = (
+	"mouse.acceleration_enabled",
+	"touchpad.natural_scrolling",
+	"touchpad.tap_to_click",
+)
+
+
 def plan_xinput(plan: Plan, settings: Mapping[str, Any]) -> None:
-	"""Best-effort X11 libinput settings for pointer and touchpad devices."""
-	wanted = {
-		"mouse.acceleration_enabled": ("mouse", "libinput Accel Profile Enabled", [0, 1, 0]),
-		"touchpad.natural_scrolling": ("touchpad", "libinput Natural Scrolling Enabled", None),
-		"touchpad.tap_to_click": ("touchpad", "libinput Tapping Enabled", None),
-	}
-	active = [(k, settings[k]) for k in wanted if k in settings]
+	"""Session-only X11 libinput settings (KDE on X11)."""
+	active = [k for k in INPUT_KEYS if k in settings]
 	if not active:
 		return
-	if __import__("os").environ.get("XDG_SESSION_TYPE", "x11").lower() != "x11":
-		for key, _ in active:
-			plan.skip(key, "XInput configuration is only available in X11 sessions")
+	if os.environ.get("XDG_SESSION_TYPE", "x11").lower() != "x11":
+		for key in active:
+			plan.skip(key, "XInput is only available in X11 sessions")
 		return
 	try:
-		listing = run("xinput", "list", "--short")
+		devices = x11_pointers()
 	except RuntimeError as exc:
-		for key, _ in active:
+		for key in active:
 			plan.skip(key, f"cannot enumerate input devices: {exc}")
 		return
-	devices = []
-	import re
-	for line in listing.splitlines():
-		m = re.search(r"^\s*([^\t]+?)\s+id=(\d+)", line)
-		if m:
-			devices.append((line.strip().lower(), m.group(2)))
-	for key, value in active:
-		kind, prop, pointer_profile = wanted[key]
-		matches = [(name, ident) for name, ident in devices if ("slave pointer" in name or "pointer" in name) and (("touchpad" in name or "trackpad" in name) if kind == "touchpad" else ("touchpad" not in name and "trackpad" not in name))]
-		if not matches:
-			plan.skip(key, f"no {kind} device was detected")
+	for key in active:
+		value = settings[key]
+		if key == "mouse.acceleration_enabled" and value:
+			plan.skip(key, "only disabling acceleration is implemented")
 			continue
-		for name, ident in matches:
-			try:
-				props = run("xinput", "list-props", ident)
-			except RuntimeError as exc:
-				plan.skip(key, f"cannot inspect {name}: {exc}")
+		prop = {
+			"mouse.acceleration_enabled": "libinput Accel Profile Enabled",
+			"touchpad.natural_scrolling": "libinput Natural Scrolling Enabled",
+			"touchpad.tap_to_click": "libinput Tapping Enabled",
+		}[key]
+		found = False
+		for name, ident, props, touch in devices:
+			if touch == key.startswith("mouse.") or prop not in props:
 				continue
-			if prop not in props:
-				plan.skip(key, f"{name} does not expose {prop}")
-				continue
-			if key == "mouse.acceleration_enabled":
-				if value:
-					plan.skip(key, "enabling acceleration is not implemented by this backend")
-					continue
-				plan.steps.append((f"disable acceleration for {name}", lambda ident=ident, prop=prop: run("xinput", "set-prop", ident, prop, "0", "1", "0")))
+			found = True
+			if key.startswith("mouse."):
+				args = [str(v) for v in flat_profile(props)]
 			else:
-				label = "natural scrolling" if key == "touchpad.natural_scrolling" else "tap-to-click"
-				plan.steps.append((f"set {label} for {name} to {value}", lambda ident=ident, v=value, prop=prop: run("xinput", "set-prop", ident, prop, "1" if v else "0")))
+				args = [str(int(value))]
+			argv = ("xinput", "set-prop", ident, prop, *args)
+			plan.steps.append(
+				(f"set {key} for {name}", lambda argv=argv: run(*argv))
+			)
+		if not found:
+			plan.skip(key, "no device with this property was detected")
+
+
+def _rfkill() -> str:
+	# /usr/sbin is not in a normal user's PATH on Debian.
+	return shutil.which("rfkill") or "/usr/sbin/rfkill"
+
+
+RADIO_SLOTS = ("radio:wifi", "radio:bluetooth")
+
+
+def plan_radios(plan: Plan, settings: Mapping[str, Any]) -> None:
+	for name in ("wifi", "bluetooth"):
+		value = settings.get(f"network.{name}_enabled")
+		if value is not None:
+			plan.slots[f"radio:{name}"] = "on" if value else "off"
+
+
+def read_radio(slot: str) -> str:
+	if slot == "radio:wifi":
+		state = run("nmcli", "radio", "wifi").strip()
+		return "on" if state == "enabled" else "off"
+	state = run(
+		_rfkill(), "--noheadings", "--output", "SOFT", "list", "bluetooth"
+	)
+	if not state.strip():
+		raise RuntimeError("no Bluetooth adapter")
+	return "on" if "unblocked" in state.split() else "off"
+
+
+def write_radio(slot: str, value: str) -> None:
+	if slot == "radio:wifi":
+		run("nmcli", "radio", "wifi", value)
+	else:
+		action = "unblock" if value == "on" else "block"
+		run(_rfkill(), action, "bluetooth")
 
 
 def plan_x11_display_controls(plan: Plan, settings: Mapping[str, Any]) -> None:
 	"""Best-effort display controls where the desktop exposes X11 tools."""
-	import os
-	import re
-	import shutil
-
 	if "display.brightness_percent" in settings:
 		value = settings["display.brightness_percent"]
 		if shutil.which("brightnessctl"):
-			plan.steps.append((
-				f"set backlight brightness to {value}%",
-				lambda v=value: run("brightnessctl", "set", f"{v}%"),
-			))
+			plan.steps.append(
+				(
+					f"set backlight brightness to {value}%",
+					lambda v=value: run("brightnessctl", "set", f"{v}%"),
+				)
+			)
 		else:
-			plan.skip("display.brightness_percent", "brightnessctl is unavailable; external monitor DDC/CI is not assumed")
+			plan.skip(
+				"display.brightness_percent",
+				"brightnessctl is unavailable; "
+				"external monitor DDC/CI is not assumed",
+			)
 
 	if "display.orientation" not in settings:
 		return
 	if os.environ.get("XDG_SESSION_TYPE", "x11").lower() != "x11":
-		plan.skip("display.orientation", "XRandR rotation is only implemented for X11 sessions")
+		plan.skip(
+			"display.orientation",
+			"XRandR rotation is only implemented for X11 sessions",
+		)
 		return
 	try:
 		listing = run("xrandr", "--query")
@@ -162,7 +234,11 @@ def plan_x11_display_controls(plan: Plan, settings: Mapping[str, Any]) -> None:
 		"inverted_portrait": "right",
 	}[settings["display.orientation"]]
 	output = match.group(1)
-	plan.steps.append((
-		f"set {output} orientation to {settings['display.orientation']}",
-		lambda o=output, r=rotation: run("xrandr", "--output", o, "--rotate", r),
-	))
+	plan.steps.append(
+		(
+			f"set {output} orientation to {settings['display.orientation']}",
+			lambda o=output, r=rotation: run(
+				"xrandr", "--output", o, "--rotate", r
+			),
+		)
+	)

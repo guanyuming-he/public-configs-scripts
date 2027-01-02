@@ -68,34 +68,35 @@ be restored by the ledger. Run with the privileges of the desktop user whose
 session is being configured; elevated execution can change the behaviour of
 launched applications and session services.
 
-## Implemented input and display settings
+## Platform support
 
-The common configuration requests conventional touchpad scrolling, disabled
-pointer acceleration, 100% display scaling, and a 2560x1440 display mode.
-It also disables removable-media automounting by default.
+A dash denotes a setting that is skipped with a warning.
 
-* KDE and XFCE configure libinput pointer and touchpad properties through
-  XInput in X11 sessions. Wayland sessions, missing devices, and missing
-  properties are skipped with warnings. These XInput operations affect the
-  current session; persistent login-time enforcement is not yet provided.
-* Windows disables Enhance Pointer Precision through the native mouse
-  registry settings. Windows display-mode changes are tested before being
-  applied.
-* KDE uses KScreen to check the selected output's available modes and sets
-  each output to 100% scaling. XFCE checks XRandR modes and uses XSettings for
-  100% scaling. Unsupported resolutions are skipped.
-* KDE disables Plasma removable-media automounting. XFCE disables Thunar
-  removable-drive and media automounting. Manual mounting remains available.
+| Setting | KDE | XFCE | Windows |
+|---|---|---|---|
+| Mouse acceleration, touchpad | persistent[^1] | X11 | yes |
+| Resolution, scaling | yes | X11[^2] | yes |
+| HDR | yes | - | yes |
+| Orientation | yes | X11 | yes |
+| Brightness | internal | internal | internal |
+| Num Lock at login | yes | yes | yes |
+| Taskbar pinning | yes | - | - |
+| Wi-Fi, Bluetooth | yes | yes | yes |
+| Location services | - | - | yes |
+| Removable-media automount | yes | yes | admin |
+| Display and sleep timeouts | yes | display | yes |
 
-Display brightness is applied through `brightnessctl` when available;
-external monitor brightness is not assumed. Display orientation targets the
-primary display through XRandR on X11. File-manager preferences, focus policy,
-workspace count, and Do Not Disturb are implemented where the backend exposes
-a known setting. Touchpad tap-to-click is applied through XInput/libinput in
-X11 sessions. Brightness and orientation are opt-in settings: no hardware
-state is overwritten by default. Unsupported sessions and missing controls
-are skipped with warnings.
+[^1]: Persistent on Wayland through KWin; session-only on X11.
+[^2]: XFCE scaling is limited to 100% and 200%.
 
-Taskbar pinning, HDR, broad service shutdown (location, Bluetooth, and Wi-Fi),
-and Windows display orientation/brightness are not implemented. They are
-intentionally not approximated through unrelated settings.
+## Cautions
+
+`config/common.json` disables Wi-Fi, Bluetooth and location services. Applying
+it over a wireless connection, or with a Bluetooth keyboard, disconnects that
+link. To retain a radio, set the corresponding key to `null` in an overlay.
+
+`taskbar.pinned` replaces the existing pins. The previous list is recorded in
+the ledger. HDR is supported through `display.hdr` but is not enabled by
+default. The Windows scaling, HDR, radio, touchpad and orientation paths, and
+the KDE D-Bus and KScreen paths, are covered by unit tests at most and have not
+been exercised on hardware.

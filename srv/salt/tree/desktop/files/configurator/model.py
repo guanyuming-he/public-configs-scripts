@@ -19,3 +19,5 @@ class Configuration:
 	launchers: dict[str, dict[str, tuple[str, ...]]]
 	shortcuts: tuple[Shortcut, ...]
 	settings: dict[str, Any]
+	# application id -> backend name -> candidate launcher identifiers
+	pins: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=dict)

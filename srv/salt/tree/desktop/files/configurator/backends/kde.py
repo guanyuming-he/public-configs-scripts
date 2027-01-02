@@ -19,15 +19,20 @@ from typing import Any
 
 from ..backend import BACKENDS, Binding, Plan
 from ..keys import KeyCombination, is_plain
+from . import _kde_live as live
 from ._common import (
 	MARKER,
+	RADIO_SLOTS,
 	first_tool,
 	plan_pactl,
-	plan_xinput,
+	plan_radios,
 	plan_x11_display_controls,
+	plan_xinput,
 	read_file,
+	read_radio,
 	run,
 	write_file,
+	write_radio,
 )
 
 log = logging.getLogger(__name__)
@@ -88,7 +93,13 @@ SETTINGS = {
 	"display.orientation",
 	"touchpad.tap_to_click",
 	"notifications.do_not_disturb",
-	"file_manager.show_hidden",
+	"file_manager.show_extensions",
+	"display.hdr",
+	"network.wifi_enabled",
+	"network.bluetooth_enabled",
+	"power.display_timeout_minutes",
+	"power.sleep_timeout_minutes",
+	"taskbar.pinned",
 	"file_manager.confirm_delete",
 	"file_manager.single_click",
 	"window_manager.focus_policy",
@@ -221,6 +232,7 @@ class KdeBackend:
 		self._shortcuts_changed = False
 		self._launchers_changed = False
 		self._color_scheme_error = ""
+		self._reload: set[str] = set()
 
 	# -- planning ---------------------------------------------------------
 
@@ -230,6 +242,7 @@ class KdeBackend:
 		self._shortcuts_changed = False
 		self._launchers_changed = False
 		self._color_scheme_error = ""
+		self._reload = set()
 		plan = Plan()
 		rc = _parse_rc(self._config_home / SHORTCUTS_RC)
 
@@ -290,44 +303,54 @@ class KdeBackend:
 		numlock = settings.get("input.numlock_on_login")
 		if numlock is not None:
 			plan.slots[_slot(INPUT_RC, "Keyboard", "NumLock")] = (
-				"1" if numlock else "0"
+				"0" if numlock else "1"
 			)
 		double_click = settings.get("mouse.double_click_interval_ms")
 		if double_click is not None:
-			plan.slots[_slot(INPUT_RC, "Mouse", "DoubleClickInterval")] = str(
-				double_click
+			plan.slots[_slot("kdeglobals", "KDE", "DoubleClickInterval")] = (
+				str(double_click)
 			)
 		cursor_size = settings.get("appearance.cursor_size")
 		if cursor_size is not None:
-			plan.slots[_slot(INPUT_RC, "Mouse", "cursorSize")] = str(cursor_size)
+			plan.slots[_slot(INPUT_RC, "Mouse", "cursorSize")] = str(
+				cursor_size
+			)
 		cursor_theme = settings.get("appearance.cursor_theme")
 		if cursor_theme is not None:
 			plan.slots[_slot(INPUT_RC, "Mouse", "cursorTheme")] = cursor_theme
 		dnd = settings.get("notifications.do_not_disturb")
 		if dnd is not None:
-			plan.slots[_slot("plasmanotifyrc", "DoNotDisturb", "When" )] = (
-				"Always" if dnd else "Never"
+			# Plasma has no on/off key: DND lasts until a point in time.
+			plan.slots[_slot("plasmanotifyrc", "DoNotDisturb", "Until")] = (
+				"2099,1,1,0,0,0" if dnd else None
 			)
-		show_hidden = settings.get("file_manager.show_hidden")
-		if show_hidden is not None:
-			plan.slots[_slot("dolphinrc", "General", "ShowHiddenFiles")] = str(show_hidden).lower()
+		if settings.get("file_manager.show_extensions") is False:
+			plan.skip("file_manager.show_extensions", "cannot be hidden")
 		confirm_delete = settings.get("file_manager.confirm_delete")
 		if confirm_delete is not None:
-			plan.slots[_slot("dolphinrc", "General", "ConfirmDelete")] = str(confirm_delete).lower()
+			plan.slots[_slot("kiorc", "Confirmations", "ConfirmDelete")] = str(
+				confirm_delete
+			).lower()
 		single_click = settings.get("file_manager.single_click")
 		if single_click is not None:
-			plan.slots[_slot("kdeglobals", "KDE", "SingleClick")] = str(single_click).lower()
+			plan.slots[_slot("kdeglobals", "KDE", "SingleClick")] = str(
+				single_click
+			).lower()
 		focus = settings.get("window_manager.focus_policy")
 		if focus is not None:
 			plan.slots[_slot("kwinrc", "Windows", "FocusPolicy")] = (
-				"FocusFollowsMouse" if focus == "focus_follows_mouse" else "ClickToFocus"
+				"FocusFollowsMouse"
+				if focus == "focus_follows_mouse"
+				else "ClickToFocus"
 			)
 		workspace_count = settings.get("workspaces.count")
 		if workspace_count is not None:
-			plan.slots[_slot("kwinrc", "Desktops", "Number")] = str(workspace_count)
+			plan.slots[_slot("kwinrc", "Desktops", "Number")] = str(
+				workspace_count
+			)
 		shake_cursor = settings.get("kde.cursor_shake_enlargement")
 		if shake_cursor is not None:
-			plan.slots[_slot("kwinrc", "Plugins][shakecursor", "enabled")] = (
+			plan.slots[_slot("kwinrc", "Plugins", "shakecursorEnabled")] = (
 				"true" if shake_cursor else "false"
 			)
 		font_antialiasing = settings.get("appearance.font_antialiasing")
@@ -339,7 +362,8 @@ class KdeBackend:
 			if os.environ.get("XDG_SESSION_TYPE", "x11").lower() != "x11":
 				plan.skip(
 					"input.key_repeat.live",
-					"live key repeat changes are only implemented for X11 sessions",
+					"live key repeat changes are only "
+					"implemented for X11 sessions",
 				)
 			else:
 				if delay is not None:
@@ -347,62 +371,55 @@ class KdeBackend:
 				if rate is not None:
 					plan.slots["xset:repeat-rate"] = str(rate)
 
-		# Plasma Device Automounter (removable media only).
 		automount = settings.get("automount.removable_media")
 		if automount is not None:
-			plan.slots[_slot("plasma-udisks2rc", "Automounter", "Enabled")] = (
-				"true" if automount else "false"
+			for key in (
+				"AutomountEnabled",
+				"AutomountOnLogin",
+				"AutomountOnPlugin",
+			):
+				slot = _slot("kded_device_automounterrc", "General", key)
+				plan.slots[slot] = str(automount).lower()
+		self._plan_power(plan, settings)
+		live.plan_input(plan, settings, plan_xinput)
+		if "display.brightness_percent" in settings:
+			plan_x11_display_controls(
+				plan,
+				{
+					"display.brightness_percent": settings[
+						"display.brightness_percent"
+					]
+				},
 			)
-			plan.slots[_slot("plasma-udisks2rc", "Automounter", "AutomountOnLogin")] = (
-				"true" if automount else "false"
-			)
-		plan_xinput(plan, settings)
-		plan_x11_display_controls(plan, settings)
-
-		scale = settings.get("display.scale_percent")
-		if scale is not None:
-			if scale != 100:
-				plan.skip("display.scale_percent", "only 100% scaling is currently supported")
-			else:
-				try:
-					outputs = run("kscreen-doctor", "-o")
-				except RuntimeError as exc:
-					plan.skip("display.scale_percent", f"cannot inspect outputs: {exc}")
-				else:
-					for ident, _name in re.findall(r"(?m)^Output: (\d+) (\S+)", outputs):
-						plan.steps.append((f"set display output {_name} scaling to 100%", lambda ident=ident: run("kscreen-doctor", f"output.{ident}.scale.1")))
-
-		mode = settings.get("display.resolution")
-		if mode is not None:
-			try:
-				display_info = run("kscreen-doctor", "-o")
-			except RuntimeError as exc:
-				plan.skip("display.resolution", f"cannot inspect display modes: {exc}")
-			else:
-				output = mode.get("device_name")
-				if not output:
-					primary = re.search(r"(?m)^Output: \d+ (\S+).*?priority 1", display_info)
-					output = primary.group(1) if primary else None
-				if not output or output not in display_info:
-					plan.skip("display.resolution", "could not identify the requested or primary display")
-				else:
-					output_match = re.search(rf"(?ms)^Output: \d+ {re.escape(output)}.*?(?=^Output:|\Z)", display_info)
-					output_info = output_match.group(0) if output_match else ""
-					pattern = rf"{mode['width']}x{mode['height']}@([0-9.]+)"
-					matches = re.findall(pattern, output_info)
-					requested_rate = mode.get("refresh_rate_hz")
-					if requested_rate is not None:
-						matches = [r for r in matches if round(float(r)) == round(requested_rate)]
-					if not matches:
-						plan.skip("display.resolution", f"{mode['width']}x{mode['height']} is not listed as supported by {output}")
-					else:
-						rate = int(float(matches[0]) + 0.5)
-						spec = f"{mode['width']}x{mode['height']}@{rate}"
-						plan.steps.append((
-							f"set {output} to {spec}",
-							lambda: run("kscreen-doctor", f"output.{output}.mode.{spec}"),
-						))
+		live.plan_display(plan, settings)
+		live.plan_pins(plan, settings)
+		plan_radios(plan, settings)
 		plan_pactl(plan, settings)
+
+	@staticmethod
+	def _plan_power(plan: Plan, settings: Mapping[str, Any]) -> None:
+		display = settings.get("power.display_timeout_minutes")
+		sleep = settings.get("power.sleep_timeout_minutes")
+		for profile in ("AC", "Battery", "LowBattery"):
+
+			def put(group: str, key: str, value: str) -> None:
+				slot = _slot("powerdevilrc", f"{profile}][{group}", key)
+				plan.slots[slot] = value
+
+			if display is not None:
+				on = str(display > 0).lower()
+				put("Display", "TurnOffDisplayWhenIdle", on)
+				if display:
+					secs = str(display * 60)
+					put("Display", "TurnOffDisplayIdleTimeoutSec", secs)
+			if sleep is not None:
+				action = "1" if sleep else "0"
+				put("SuspendAndShutdown", "AutoSuspendAction", action)
+				if sleep:
+					secs = str(sleep * 60)
+					put(
+						"SuspendAndShutdown", "AutoSuspendIdleTimeoutSec", secs
+					)
 
 	@staticmethod
 	def _launcher(binding: Binding) -> str:
@@ -420,15 +437,27 @@ class KdeBackend:
 		if slot in ("xset:repeat-delay", "xset:repeat-rate"):
 			delay, rate = _read_xset_repeat()
 			return str(delay if slot.endswith("delay") else rate)
+		if slot in RADIO_SLOTS:
+			return read_radio(slot)
+		if live.handles(slot):
+			return live.read(slot)
 		if slot.startswith("file:"):
 			return read_file(slot[5:])
 		rcfile, section, key = _split_slot(slot)
 		return _parse_rc(self._config_home / rcfile).get((section, key))
 
-	def write(self, slot: str, value: str | None) -> None:
+	def write(self, slot: str, value: Any) -> None:
+		if slot in RADIO_SLOTS:
+			write_radio(slot, value)
+			return
+		if live.handles(slot):
+			live.write(slot, value)
+			return
 		if slot in ("xset:repeat-delay", "xset:repeat-rate"):
 			if value is None:
-				raise RuntimeError("cannot delete a running X11 repeat setting")
+				raise RuntimeError(
+					"cannot delete a running X11 repeat setting"
+				)
 			try:
 				target = int(value)
 			except ValueError as exc:
@@ -445,7 +474,11 @@ class KdeBackend:
 			self._launchers_changed = True
 			return
 		rcfile, section, key = _split_slot(slot)
-		if rcfile == "kdeglobals" and section == "General" and key == "ColorScheme":
+		if (
+			rcfile == "kdeglobals"
+			and section == "General"
+			and key == "ColorScheme"
+		):
 			# The tool writes the key itself, and does nothing if it is
 			# already set, so it must run before anything else writes it.
 			if value is not None:
@@ -467,6 +500,7 @@ class KdeBackend:
 		]
 		run(*command, *(["--delete"] if value is None else [value]))
 		self._shortcuts_changed |= rcfile == SHORTCUTS_RC
+		self._reload.add(rcfile)
 
 	def commit(self) -> list[str]:
 		warnings = []
@@ -494,6 +528,7 @@ class KdeBackend:
 					"kde: could not restart the shortcut daemon; log out and "
 					f"in for shortcut changes to take effect ({exc})"
 				)
+		warnings += live.reload(self._reload)
 		return warnings
 
 

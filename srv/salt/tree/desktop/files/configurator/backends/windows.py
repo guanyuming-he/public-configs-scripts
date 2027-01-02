@@ -18,6 +18,7 @@ from typing import Any
 
 from ..backend import BACKENDS, Binding, Plan
 from ..keys import KeyCombination, is_plain
+from . import _win_extra as extra
 from ._common import MARKER, read_file, write_file
 
 # Actions with a direct AutoHotkey v2 equivalent. The Send() ones trigger
@@ -27,6 +28,8 @@ AHK_ACTIONS = {
 	"window.minimize": 'WinMinimize("A")',
 	"window.restore": 'WinRestore("A")',
 	"window.close": 'WinClose("A")',
+	"window.lower": 'WinMoveBottom("A")',
+	"window.maximize_vertical": 'Send("#+{Up}")',
 	"window.keep_above": 'WinSetAlwaysOnTop(-1, "A")',
 	"window.tile_left": 'Send("#{Left}")',
 	"window.tile_right": 'Send("#{Right}")',
@@ -49,6 +52,7 @@ SETTINGS = {
 	"mouse.double_click_interval_ms",
 	"mouse.acceleration_enabled",
 	"appearance.font_antialiasing",
+	*extra.SETTINGS,
 	"notifications.enabled",
 	"power.display_timeout_minutes",
 	"power.sleep_timeout_minutes",
@@ -184,7 +188,9 @@ def _set_display_mode(mode: dict) -> None:
 		device_arg, ctypes.byref(devmode), None, 0x2, None
 	)
 	if test_result != 0:
-		raise RuntimeError(f"display does not support requested mode ({test_result})")
+		raise RuntimeError(
+			f"display does not support requested mode ({test_result})"
+		)
 	result = user32.ChangeDisplaySettingsExW(
 		device_arg,
 		ctypes.byref(devmode),
@@ -246,8 +252,7 @@ class WindowsBackend:
 		if os.name != "nt":
 			raise RuntimeError("the Windows backend can only run on Windows")
 		local = Path(
-			os.environ.get("LOCALAPPDATA")
-			or Path.home() / "AppData" / "Local"
+			os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
 		)
 		self._script = local / "DesktopConfig" / "shortcuts.ahk"
 		self._startup = (
@@ -258,7 +263,9 @@ class WindowsBackend:
 			/ "Microsoft/Windows/Start Menu/Programs/Startup"
 			/ "DesktopConfig.cmd"
 		)
-		program_files = Path(os.environ.get("ProgramFiles") or r"C:\Program Files")
+		program_files = Path(
+			os.environ.get("ProgramFiles") or r"C:\Program Files"
+		)
 		candidates = [
 			os.environ.get("AUTOHOTKEY_EXE"),
 			shutil.which("AutoHotkey64.exe"),
@@ -271,6 +278,7 @@ class WindowsBackend:
 		)
 		self._script_changed = False
 		self._theme_changed = False
+		self._written: set[str] = set()
 
 	# -- planning ---------------------------------------------------------
 
@@ -279,6 +287,7 @@ class WindowsBackend:
 	) -> Plan:
 		self._script_changed = False
 		self._theme_changed = False
+		self._written = set()
 		plan = Plan()
 		script = ""
 		for binding in shortcuts:
@@ -346,7 +355,9 @@ class WindowsBackend:
 					"MouseThreshold2": "10" if value else "0",
 				}
 				for name, setting in values.items():
-					plan.slots[f"reg:HKCU\\Control Panel\\Mouse\\{name}"] = setting
+					plan.slots[f"reg:HKCU\\Control Panel\\Mouse\\{name}"] = (
+						setting
+					)
 			elif key == "mouse.double_click_interval_ms":
 				plan.steps.append(
 					(
@@ -378,6 +389,8 @@ class WindowsBackend:
 						lambda s=setting, v=value: _set_power(s, v),
 					)
 				)
+		# After the resolution: available scales depend on it.
+		extra.plan(plan, settings)
 		volume = settings.get("sound.output_volume_percent")
 		muted = settings.get("sound.output_muted")
 		if volume is not None or muted is not None:
@@ -391,6 +404,8 @@ class WindowsBackend:
 	# -- storage ----------------------------------------------------------
 
 	def read(self, slot: str) -> Any:
+		if slot.startswith("radio:"):
+			return extra.read_radio(slot[6:])
 		if slot.startswith("file:"):
 			return read_file(slot[5:])
 		import winreg
@@ -403,6 +418,9 @@ class WindowsBackend:
 			return None
 
 	def write(self, slot: str, value: Any) -> None:
+		if slot.startswith("radio:"):
+			extra.write_radio(slot[6:], value)
+			return
 		if slot.startswith("file:"):
 			write_file(slot[5:], value)
 			self._script_changed |= slot.endswith(".ahk")
@@ -424,9 +442,10 @@ class WindowsBackend:
 				else:
 					winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
 		self._theme_changed |= "Personalize" in slot
+		self._written.add(slot)
 
 	def commit(self) -> list[str]:
-		warnings = []
+		warnings = extra.refresh(getattr(self, "_written", set()))
 		if self._theme_changed:
 			user32 = _win32()
 			send = user32.SendMessageTimeoutW
@@ -446,7 +465,9 @@ class WindowsBackend:
 				ctypes.c_void_p(0xFFFF),
 				0x001A,
 				0,
-				ctypes.cast(ctypes.c_wchar_p("ImmersiveColorSet"), ctypes.c_void_p),
+				ctypes.cast(
+					ctypes.c_wchar_p("ImmersiveColorSet"), ctypes.c_void_p
+				),
 				0x2,
 				5000,
 				ctypes.byref(result),
